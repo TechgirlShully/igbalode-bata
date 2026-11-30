@@ -1,6 +1,6 @@
 
 "use client";
-
+import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { useState } from "react";
 import { useCart } from "../context/CartContext";
@@ -8,103 +8,114 @@ import { useCart } from "../context/CartContext";
 const deliveryZones = [
   {
     price: 2500,
-    locations: ["Ikeja"],
+    locations: ["Abule Egba",
+      "Ogba",
+      "Berger",
+      "Ikeja",
+      "Omole Phase 1 & 2",
+      "Alakuko",
+      "Kola",
+      "Meran",
+      "Iyana Ipaja",
+      "Aboru",
+      "Ijaiye",
+      "Oshodi",
+      "Mushin",
+      "Ishaga",
+      "Obawole",
+      "Fagba",
+    ],
   },
   {
     price: 3000,
-    locations: ["Ogba"],
+    locations: [
+      "Ikotun",
+      "Egbeda",
+      "Shasha",
+      "Idimu",
+      "Command",
+      "Ilupeju",
+      "Obanikoro",
+      "Palmgroove",
+      "Anthony",
+      "Onipanu",
+      "Maryland",
+      "Fadeyi",
+      "Magodo Phase 1 & 2",
+      "Yaba",
+      "Unilag",
+      "Akoka",
+    ],
   },
   {
     price: 3500,
+    locations: ["Ojota",
+      "Ketu",
+      "Ikosi Ketu",
+      "Alapere",
+      "Mile 12",
+      "Ogudu",
+      "Shomolu",
+      "Bariga",
+      
+    ],
+  },
+ {
+    price: 4000,
     locations: [
       "Amuwo Odofin",
       "Ago Palace",
-      "Egbe",
-      "Ojokoro",
+      "Cele",
+      "Iyana Isolo",
+      "Isolo",
+      "Iyanoworo",
       "Costain",
+      "Ojuelegba",
       "Aguda Surulere",
+      "Surulere",
       "Ebutta Meta",
-      "Ipaja",
-      "Aboru",
-      "Ijaiye",
       "Oworonshoki",
       "Ijesha",
+      "Gbagada",
+    ],
+  }, 
+  {
+    price: 4500,
+    locations: [
       "Mile 2",
-      "Yaba",
-      "Mile 12",
-      "Ilupeju",
-      "Maryland",
-      "Olowoira",
-      "Magodo Phase 1 & 2",
-      "Omole Phase 1 & 2",
-      "Ketu",
-      "Agege",
-      "Anthony",
-      "Surulere",
-      "Shomolu",
-      "Obanikoro",
-      "Onipanu",
-      "Palmgroove",
-      "Oshodi",
-      "Shasha",
-      "Bariga",
-      "Isolo",
-      "Ogudu",
-      "Ojota",
-      "Mushin",
-      "Ikosi Ketu",
-      "Alapere",
-      "Ebutta Meta",
-      "Ijaiye",
-      "Iyanoworo",
+      "Ebutta Ero",
+      "Iyana School",
+
+      
     ],
   },
   {
     price: 5000,
     locations: [
-      "Ishaga",
-      "Obawole",
       "Alagbado",
-      "Egbe",
       "Ijegun",
       "Lagos Island",
-      "Unilag",
-      "Akoka",
-      "Ebutta Ero",
-      "Apapa",
-      "Ipaja",
-      "Idimu",
-      "Egbeda",
-      "Abule Egba",
-      "Command",
       "Ejigbo",
-      "Gbagada",
-      "Isheri Olofin",
-      "Lekki Phase 1",
-      "Ejigbo",
-      "Ikotun",
-      "Fagba",
-      "Obawole",
-      "Meiran",
+      "Lekki Phase 1 & 2",
       "Satellite Town",
       "Abule Ado",
       "Orile Iganmu",
+      "Iyana Ishashi",
+      "Ojo",
+      "LASU",
+      "OPIC",
     ],
   },
   {
-    price: 5500,
+    price: 6500,
     locations: [
-      "Iyana-Oba",
-      "Lekki Phase 2",
-      "Ojodu Abiodun",
       "Ilaje Ajah",
-      "Iyana-School",
       "LBS",
       "Olokonla",
       "Ajah",
       "Orchid",
       "Thomas Estate",
-      "Ado Road",
+      "Addo Road",
       "VGC",
       "Ikate",
       "Agungi",
@@ -114,20 +125,19 @@ const deliveryZones = [
       "Ikoyi",
       "Oral Estate",
       "Osapa London",
-      "Ebute Ero",
+      "Ikorodu",
+      "Ogombo",
     ],
   },
   {
-    price: 6000,
+    price: 7000,
     locations: [
       "Tradefair",
       "Igbo Elerin",
       "Magbon",
       "Alaba",
       "Iyana School",
-      "Igbo Efon",
-      "Langbasa",
-      "Ibafo",
+      
     ],
   },
   {
@@ -140,44 +150,21 @@ const deliveryZones = [
       "Eputu",
       "Eleko",
       "Aradagun",
-    ],
-  },
-  {
-    price: 5000,
-    locations: [
-      "Ikorodu",
-      "Ogombo",
-      "Ojo",
-      "Iyana Ishashi",
-      "Ayobo",
-      "LASU",
-      "OPIC",
-    ],
-  },
-  {
-    price: 7000,
-    locations: [
-      "Lekki-Epe Expressway",
-      "Sangotedo",
+      "Igbo Efon",
+      "Langbasa",
       "Agbara",
       "Aradagun",
       "Arepo",
-      "Apapa",
-      "Ajegunle",
       "Okokomaiko",
+      "Ajah Eti-Osa"
+      
     ],
   },
   {
-    price: 3500,
-    locations: ["Ojodu Berger", "Kola"],
-  },
-  {
     price: 10000,
-    locations: ["Lakowe"],
-  },
-  {
-    price: 6000,
-    locations: ["Ajah Eti-Osa"],
+    locations: ["Lakowe",
+      "Epe",
+    ],
   },
 ];
 
@@ -186,6 +173,7 @@ export default function CheckoutPage() {
 
   const [orderSent, setOrderSent] = useState(false);
   const [orderNumber, setOrderNumber] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -232,46 +220,156 @@ export default function CheckoutPage() {
       [event.target.name]: event.target.value,
     });
   };
+ 
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+const handleSubmit = async (
+  event: React.FormEvent<HTMLFormElement>
+) => {
+  event.preventDefault();
 
-    if (cart.length === 0) {
-      alert("Your bag is empty.");
-      return;
+  if (isSubmitting) return;
+
+  if (cart.length === 0) {
+    alert("Your bag is empty.");
+    return;
+  }
+
+  if (!form.deliveryLocation) {
+    alert("Please select a delivery option.");
+    return;
+  }
+
+  if (!isOutsideLagos && !form.paymentReference.trim()) {
+    alert("Please enter your payment reference or transfer name.");
+    return;
+  }
+
+  // Open a window immediately so the browser does not block WhatsApp
+  // while Supabase is saving the order.
+  const whatsappWindow = window.open("about:blank", "_blank");
+
+  setIsSubmitting(true);
+
+  try {
+    const numericOrderNumber = Number(
+      Date.now().toString().slice(-9)
+    );
+
+    const newOrderNumber = `IGB-${numericOrderNumber}`;
+
+    // 1. Find an existing customer by phone number.
+    const { data: existingCustomer, error: customerLookupError } =
+      await supabase
+        .from("customers")
+        .select("id")
+        .eq("phone", form.phone.trim())
+        .limit(1)
+        .maybeSingle();
+
+    if (customerLookupError) throw customerLookupError;
+
+    // 2. Update the existing customer or create a new one.
+    let customerId: string;
+
+    const customerData = {
+      full_name: form.name.trim(),
+      phone: form.phone.trim(),
+      email: form.email.trim() || null,
+      address: form.address.trim(),
+      city: form.city.trim(),
+      state: form.state.trim(),
+    };
+
+    if (existingCustomer) {
+      const { data, error } = await supabase
+        .from("customers")
+        .update(customerData)
+        .eq("id", existingCustomer.id)
+        .select("id")
+        .single();
+
+      if (error) throw error;
+
+      customerId = data.id;
+    } else {
+      const { data, error } = await supabase
+        .from("customers")
+        .insert(customerData)
+        .select("id")
+        .single();
+
+      if (error) throw error;
+
+      customerId = data.id;
     }
 
-    if (!form.deliveryLocation) {
-      alert("Please select a delivery option.");
-      return;
-    }
+    // 3. Prepare the delivery details.
+    const deliveryOption = isOutsideLagos
+      ? "Outside Lagos"
+      : form.deliveryLocation === "pickup"
+        ? "Pickup"
+        : selectedDeliveryZone
+          ? `Lagos Delivery - Zone ${selectedDeliveryIndex + 1}`
+          : "Not selected";
 
-    // Only Lagos customers need to enter a payment reference.
-    if (!isOutsideLagos && !form.paymentReference.trim()) {
-      alert("Please enter your payment reference or transfer name.");
-      return;
-    }
+    // 4. Save the order.
+    const { data: savedOrder, error: orderError } = await supabase
+      .from("orders")
+      .insert({
+        order_number: numericOrderNumber,
+        customer_id: customerId,
+        delivery_location: deliveryOption,
+        delivery_address: form.address.trim(),
+        delivery_fee: isOutsideLagos ? null : deliveryFee,
+        subtotal,
+        total: isOutsideLagos ? null : total,
+        payment_reference: isOutsideLagos
+          ? null
+          : form.paymentReference.trim(),
+        payment_status: "pending",
+        status: "pending",
+      })
+      .select("id")
+      .single();
 
-    const newOrderNumber = `IGB-${Date.now().toString().slice(-6)}`;
+    if (orderError) throw orderError;
 
-    setOrderNumber(newOrderNumber);
+    // 5. Save all the products in this order.
+    const orderItems = cart.map((item) => {
+      const price = Number(
+        item.price.replace(/[₦,]/g, "")
+      );
 
-    const orderItems = cart
+      const isValidUUID =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          item.id
+        );
+
+      return {
+        order_id: savedOrder.id,
+        product_id: isValidUUID ? item.id : null,
+        product_name: item.name,
+        color: item.color || null,
+        size: item.size || null,
+        quantity: item.quantity,
+        unit_price: price,
+      };
+    });
+
+    const { error: itemsError } = await supabase
+      .from("order_items")
+      .insert(orderItems);
+
+    if (itemsError) throw itemsError;
+
+    // 6. Prepare the WhatsApp message.
+    const formattedItems = cart
       .map(
         (item) =>
           `• ${item.name} — ${item.color} — Size ${item.size} — Qty: ${item.quantity}`
       )
       .join("\n");
 
-    const deliveryOption = isOutsideLagos
-      ? "Outside Lagos — Delivery quote requested"
-      : form.deliveryLocation === "pickup"
-        ? "Pickup — FREE"
-        : selectedDeliveryZone
-          ? `Lagos Delivery — ₦${selectedDeliveryZone.price.toLocaleString()}`
-          : "Not selected";
-
-    // Different WhatsApp messages for Lagos and outside Lagos.
     const message = isOutsideLagos
       ? `
 Hello IGBALODE BATA 👋
@@ -292,7 +390,7 @@ State: ${form.state}
 Delivery Option: Outside Lagos
 
 ORDER ITEMS
-${orderItems}
+${formattedItems}
 
 Footwear Subtotal: ₦${subtotal.toLocaleString()}
 
@@ -325,7 +423,7 @@ Method: Bank Transfer
 Payment Reference: ${form.paymentReference}
 
 ORDER
-${orderItems}
+${formattedItems}
 
 Subtotal: ₦${subtotal.toLocaleString()}
 Delivery Fee: ₦${deliveryFee.toLocaleString()}
@@ -334,22 +432,41 @@ Total: ₦${total.toLocaleString()}
 Please confirm my order. Thank you.
       `.trim();
 
-    const whatsappNumber = "2347082065518";
+    const whatsappUrl =
+      `https://wa.me/2347082065518?text=${encodeURIComponent(message)}`;
 
-    const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
-      message
-    )}`;
+    // 7. Open the WhatsApp message.
+    if (whatsappWindow) {
+      whatsappWindow.location.href = whatsappUrl;
+    } else {
+      window.location.href = whatsappUrl;
+    }
 
-    window.open(whatsappUrl, "_blank");
+    setOrderNumber(newOrderNumber);
 
-    // Keep the cart for customers who are still confirming
-    // their delivery fee outside Lagos.
+    // Keep the cart for outside-Lagos quote requests.
     if (!isOutsideLagos) {
       clearCart();
     }
 
     setOrderSent(true);
-  };
+  } catch (error) {
+    if (whatsappWindow) {
+      whatsappWindow.close();
+    }
+
+    console.error("Checkout error:", error);
+
+    alert(
+      error instanceof Error
+        ? `Your order could not be saved: ${error.message}`
+        : "Your order could not be saved. Please try again."
+    );
+  } finally {
+    setIsSubmitting(false);
+  }
+};
+ 
 
   // Order confirmation screen
   if (orderSent) {
@@ -784,13 +901,16 @@ Please confirm my order. Thank you.
 
               {/* Submit Button */}
               <button
-                type="submit"
-                className="mt-5 w-full bg-[#171717] px-6 py-5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5f3ee] transition hover:bg-[#33312d]"
-              >
-                {isOutsideLagos
-                  ? "Request Delivery Quote on WhatsApp"
-                  : "I've Made the Transfer — Send My Order"}
-              </button>
+  type="submit"
+  disabled={isSubmitting}
+  className="mt-5 w-full bg-[#171717] px-6 py-5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5f3ee] transition hover:bg-[#33312d] disabled:cursor-not-allowed disabled:opacity-50"
+>
+  {isSubmitting
+    ? "Saving Your Order..."
+    : isOutsideLagos
+      ? "Request Delivery Quote on WhatsApp"
+      : "I've Made the Transfer — Send My Order"}
+</button>
             </form>
           </section>
 

@@ -1,6 +1,6 @@
 "use client";
-
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 import {
@@ -20,6 +20,7 @@ import {
   X,
   ChevronRight,
   CreditCard,
+  LogOut,
 } from "lucide-react";
 
 const navigation = [
@@ -65,9 +66,65 @@ const statusStyles: Record<string, string> = {
 };
 
 export default function AdminPage() {
+  const router = useRouter();
+
+const [authChecked, setAuthChecked] = useState(false);
+const [isAdmin, setIsAdmin] = useState(false);
+const [adminEmail, setAdminEmail] = useState("");
+
   const [activePage, setActivePage] = useState("Overview");
   const [currentDate, setCurrentDate] = useState("");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState("");  
+
+  useEffect(() => {
+  let mounted = true;
+
+  const verifyAdmin = async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    if (!session) {
+      router.replace("/admin/login");
+      if (mounted) setAuthChecked(true);
+      return;
+    }
+
+    const { data: profile, error } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", session.user.id)
+      .single();
+
+    if (error || profile?.role !== "admin") {
+      await supabase.auth.signOut();
+      router.replace("/admin/login");
+      if (mounted) setAuthChecked(true);
+      return;
+    }
+
+    if (mounted) {
+      setAdminEmail(session.user.email ?? "");
+      setIsAdmin(true);
+      setAuthChecked(true);
+    }
+  };
+
+  verifyAdmin();
+
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_OUT") {
+      router.replace("/admin/login");
+    }
+  });
+
+  return () => {
+    mounted = false;
+    subscription.unsubscribe();
+  };
+}, [router]);
 
   useEffect(() => {
     setCurrentDate(
@@ -99,6 +156,8 @@ const [productsLoaded, setProductsLoaded] = useState(false);
 const [productError, setProductError] = useState("");
 
 useEffect(() => {
+
+  if (!isAdmin) return;
   const loadProducts = async () => {
     const { data, error } = await supabase
       .from("products")
@@ -127,7 +186,7 @@ useEffect(() => {
   };
 
   loadProducts();
-}, []);
+}, [isAdmin]);
 
 const [productFormOpen, setProductFormOpen] = useState(false);
 const [editingProductId, setEditingProductId] = useState<string | null>(null);
@@ -392,7 +451,15 @@ const stats = [
   },
 ];
 
-
+if (!authChecked || !isAdmin) {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[#f5f3ee] text-[#1c1b18]">
+      <p className="text-xs uppercase tracking-[0.2em]">
+        Verifying administrator...
+      </p>
+    </main>
+  );
+}
 
   return (
     <main className="min-h-screen bg-[#f5f3ee] text-[#1c1b18]">
@@ -475,6 +542,7 @@ const stats = [
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-medium">Store Administrator</p>
+              <p className="mt-1 truncate text-[10px] text-white/50">{adminEmail}</p>
               
             </div>
             <Ellipsis size={17} className="text-white/50" />
@@ -506,6 +574,19 @@ const stats = [
             <span className="hidden text-[10px] text-[#77736b] sm:block">
               {currentDate || "Store dashboard"}
             </span>
+            <button
+              type="button"
+              onClick={async () => {
+                await supabase.auth.signOut();
+                router.replace("/admin/login");
+              }}
+              aria-label="Sign out"
+              title="Sign out"
+              className="flex h-10 items-center gap-2 border border-black/10 px-3 text-[10px] uppercase tracking-[0.1em] transition hover:bg-white"
+            >
+              <LogOut size={15} />
+              <span className="hidden sm:inline">Sign out</span>
+            </button>
             <button
               aria-label="Notifications"
               className="relative flex h-10 w-10 items-center justify-center border border-black/10 transition hover:bg-white"
