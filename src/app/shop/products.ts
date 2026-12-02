@@ -120,4 +120,14 @@ const products = {
   },
 };
 
-export type Product = (typeof products)[keyof typeof products];
+export type Product = {
+  name: string;
+  category: string;
+  price: string;
+  description: string;
+  colors: {
+    name: string;
+    image: string;
+  }[];
+  sizes: string[];
+};

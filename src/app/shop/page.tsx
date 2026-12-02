@@ -9,58 +9,25 @@ import { motion } from "framer-motion";
 import { useSearchParams } from "next/navigation";
 import { useWishlist } from "../context/WishlistContext";
 import { useCart } from "../context/CartContext";
-import { products as productDetails } from "./products";
+import { supabase } from "@/lib/supabase";
+import { useEffect } from "react";
 
-const products = [
-  {
-    id: 1,
-    name: "The Ademola",
-    category: "Men",
-    type: "Men's Mule",
-    price: "₦55,000",
-    image: "/products/men/ademola.jpg",
-  },
-  {
-    id: 2,
-    name: "The Adunni",
-    category: "Women",
-    type: "Classic Leather Slippers",
-    price: "₦35,000",
-    image: "/products/women/adunni.jpg",
-  },
-  {
-    id: 3,
-    name: "The Abefe",
-    category: "Men",
-    type: "Executive Half Shoes",
-    price: "₦45,000",
-    image: "/products/men/abefe.jpg",
-  },
-  {
-    id: 4,
-    name: "The Ajibola",
-    category: "Men",
-    type: "Executive Men Loafers",
-    price: "₦70,000",
-    image: "/products/men/ajibola.jpg",
-  },
-  {
-    id: 5,
-    name: "The Ajiboye",
-    category: "Men",
-    type: "Classic Men Mules",
-    price: "₦30,000",
-    image: "/products/men/ajiboye.jpg",
-  },
-  {
-    id: 6,
-    name: "The Aduke",
-    category: "Women",
-    type: "Classic Leather Slippers",
-    price: "₦35,000",
-    image: "/products/women/aduke.jpg",
-  },
-];
+
+type ShopProduct = {
+  id: string;
+  name: string;
+  category: string;
+  type: string;
+  price: string;
+  image: string;
+  colors: {
+    name: string;
+    image: string;
+  }[];
+  sizes: string[];
+};
+
+
 
 const shopFilters = [
   { name: "All", value: "all" },
@@ -79,6 +46,48 @@ const shopFilters = [
 function ShopPageContent() {
   const searchParams = useSearchParams();
   const categoryFilter = searchParams.get("category");
+  const [products, setProducts] = useState<ShopProduct[]>([]);
+
+  useEffect(() => {
+  const loadProducts = async () => {
+    const { data, error } = await supabase
+      .from("products")
+      .select("*")
+      .eq("is_active", true)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Could not load products:", error);
+      return;
+    }
+
+    const mappedProducts: ShopProduct[] = (data || []).map((product) => {
+      const category = String(product.category || "");
+      const lowerCategory = category.toLowerCase();
+
+      return {
+  id: product.id,
+  name: product.name,
+  category: lowerCategory.includes("women")
+    ? "Women"
+    : lowerCategory.includes("kids")
+      ? "Kids"
+      : lowerCategory.includes("bag")
+        ? "Bags"
+        : "Men",
+  type: category,
+  price: `₦${Number(product.price).toLocaleString("en-NG")}`,
+  image: product.images?.[0] || "",
+  colors: product.color || [],
+  sizes: product.sizes || [],
+};
+    });
+
+    setProducts(mappedProducts);
+  };
+
+  loadProducts();
+}, []);
 
   const [searchInput, setSearchInput] = useState(
     searchParams.get("search") || ""
@@ -350,29 +359,20 @@ function ShopPageContent() {
                       <button
                         type="button"
                         onClick={() => {
-                          const details =
-                            productDetails[
-                              String(product.id) as keyof typeof productDetails
-                            ];
+  if (!product.colors.length || !product.sizes.length) {
+    return;
+  }
 
-                          if (
-                            !details ||
-                            !details.colors?.length ||
-                            !details.sizes?.length
-                          ) {
-                            return;
-                          }
-
-                          addToCart({
-                            id: String(product.id),
-                            name: details.name,
-                            price: details.price,
-                            image: details.colors[0].image,
-                            color: details.colors[0].name,
-                            size: details.sizes[0],
-                            quantity: 1,
-                          });
-                        }}
+  addToCart({
+    id: product.id,
+    name: product.name,
+    price: product.price,
+    image: product.colors[0].image,
+    color: product.colors[0].name,
+    size: product.sizes[0],
+    quantity: 1,
+  });
+}}
                         className="flex-1 bg-[#171717] px-4 py-4 text-center text-[10px] font-semibold uppercase tracking-[0.15em] text-[#f5f3ee] transition hover:bg-[#33312d]"
                       >
                         Add to Bag

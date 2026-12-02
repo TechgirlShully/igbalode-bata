@@ -212,7 +212,7 @@ export default function ProductDetails({
 
     setTimeout(() => {
       setAddedToBag(false);
-    }, 2000);
+    }, 8000);
   }}
   className="flex flex-1 items-center justify-center gap-3 bg-[#171717] px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.18em] !text-[#f5f3ee] transition hover:bg-[#33312d] disabled:cursor-not-allowed disabled:opacity-40"
 >

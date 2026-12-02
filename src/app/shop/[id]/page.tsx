@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import ProductDetails from "./ProductDetails";
-import { products } from "../products";
+import { supabase } from "@/lib/supabase";
 
 const siteUrl = "https://igbalode-bata.vercel.app";
 
@@ -10,11 +10,47 @@ type PageProps = {
   params: Promise<{ id: string }>;
 };
 
+type SupabaseProduct = {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  price: number;
+  images: string[];
+  color: {
+    name: string;
+    image: string;
+  }[];
+  sizes: string[];
+  stock: number;
+  is_active: boolean;
+};
+
+function formatProduct(product: SupabaseProduct) {
+  return {
+    name: product.name,
+    category: product.category,
+    price: `₦${Number(product.price).toLocaleString("en-NG")}`,
+    description: product.description,
+    colors: product.color || [],
+    sizes: product.sizes || [],
+  };
+}
+
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const product = products[id as keyof typeof products];
+  const { data: productData } = await supabase
+  .from("products")
+  .select("*")
+  .eq("id", id)
+  .eq("is_active", true)
+  .maybeSingle();
+
+const product = productData
+  ? formatProduct(productData as SupabaseProduct)
+  : null;
 
   if (!product) {
     return {
@@ -69,7 +105,17 @@ export default async function ProductPage({
 }: PageProps) {
   const { id } = await params;
 
-  const product = products[id as keyof typeof products];
+  const { data: productData } = await supabase
+  .from("products")
+  .select("*")
+  .eq("id", id)
+  .eq("is_active", true)
+  .maybeSingle();
+
+const product = productData
+  ? formatProduct(productData as SupabaseProduct)
+  : null;
+
 
   if (!product) {
     return (

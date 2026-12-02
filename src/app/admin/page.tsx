@@ -34,13 +34,30 @@ const navigation = [
 
 
 
+type OrderItem = {
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  color: string;
+  size: string;
+};
+
 type Order = {
   id: string;
+  databaseId: string;
   customer: string;
+  customerEmail: string;
+  customerPhone: string;
   product: string;
   amount: string;
   date: string;
   status: string;
+  deliveryLocation: string;
+  deliveryAddress: string;
+  deliveryFee: number | null;
+  paymentReference: string;
+  paymentStatus: string;
+  items: OrderItem[];
 };
 
 const orders: Order[] = [];
@@ -186,6 +203,103 @@ useEffect(() => {
   };
 
   loadProducts();
+}, [isAdmin]);
+
+useEffect(() => {
+  if (!isAdmin) return;
+
+  const loadOrders = async () => {
+    const { data: orderData, error: orderError } = await supabase
+      .from("orders")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (orderError) {
+      console.error("Could not load orders:", orderError);
+      alert(`Could not load orders: ${orderError.message}`);
+      return;
+    }
+
+    if (!orderData || orderData.length === 0) {
+      setOrdersState([]);
+      return;
+    }
+
+    const customerIds = [
+      ...new Set(orderData.map((order) => order.customer_id)),
+    ];
+
+    const orderIds = orderData.map((order) => order.id);
+
+    const [
+      { data: customerData, error: customerError },
+      { data: itemData, error: itemError },
+    ] = await Promise.all([
+      supabase
+        .from("customers")
+        .select("*")
+        .in("id", customerIds),
+      supabase
+        .from("order_items")
+        .select("*")
+        .in("order_id", orderIds),
+    ]);
+
+    if (customerError) {
+      console.error("Could not load order customers:", customerError);
+      alert(`Could not load order customers: ${customerError.message}`);
+      return;
+    }
+
+    if (itemError) {
+      console.error("Could not load order items:", itemError);
+      alert(`Could not load order items: ${itemError.message}`);
+      return;
+    }
+
+    const mappedOrders: Order[] = orderData.map((order) => {
+      const customer = customerData?.find(
+        (person) => person.id === order.customer_id
+      );
+
+      const items = (itemData || [])
+        .filter((item) => item.order_id === order.id)
+        .map((item) => ({
+          name: item.product_name,
+          quantity: item.quantity,
+          unitPrice: Number(item.unit_price),
+          color: item.color || "",
+          size: item.size || "",
+        }));
+
+      return {
+        id: String(order.order_number),
+        databaseId: order.id,
+        customer: customer?.full_name || "Unknown customer",
+        customerEmail: customer?.email || "",
+        customerPhone: customer?.phone || "",
+        product: items.map((item) => item.name).join(", "),
+        amount:
+          order.total === null
+            ? "To be confirmed"
+            : `₦${Number(order.total).toLocaleString("en-NG")}`,
+        date: new Date(order.created_at).toLocaleDateString("en-NG"),
+        status:
+          String(order.status || "pending").charAt(0).toUpperCase() +
+          String(order.status || "pending").slice(1),
+        deliveryLocation: order.delivery_location || "",
+        deliveryAddress: order.delivery_address || "",
+        deliveryFee: order.delivery_fee,
+        paymentReference: order.payment_reference || "",
+        paymentStatus: order.payment_status || "pending",
+        items,
+      };
+    });
+
+    setOrdersState(mappedOrders);
+  };
+
+  loadOrders();
 }, [isAdmin]);
 
 const [productFormOpen, setProductFormOpen] = useState(false);
@@ -358,15 +472,30 @@ const updateProductStock = async (productId: string, newStock: number) => {
 };
 
 
-const updateOrderStatus = (
+const updateOrderStatus = async (
   orderId: string,
   newStatus: string
 ) => {
+  const order = ordersState.find((item) => item.id === orderId);
+
+  if (!order) return;
+
+  const { error } = await supabase
+    .from("orders")
+    .update({ status: newStatus.toLowerCase() })
+    .eq("id", order.databaseId);
+
+  if (error) {
+    console.error("Could not update order status:", error);
+    alert(`Status update failed: ${error.message}`);
+    return;
+  }
+
   setOrdersState((current) =>
-    current.map((order) =>
-      order.id === orderId
-        ? { ...order, status: newStatus }
-        : order
+    current.map((item) =>
+      item.id === orderId
+        ? { ...item, status: newStatus }
+        : item
     )
   );
 };
@@ -383,7 +512,58 @@ type Customer = {
 
 const initialCustomers: Customer[] = [];
 
-const [customers] = useState<Customer[]>(initialCustomers);
+const [customers, setCustomers] = useState<Customer[]>(initialCustomers);
+useEffect(() => {
+  if (!isAdmin) return;
+
+  const loadCustomers = async () => {
+    const { data: customerData, error: customerError } = await supabase
+      .from("customers")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (customerError) {
+      console.error("Could not load customers:", customerError);
+      alert(`Could not load customers: ${customerError.message}`);
+      return;
+    }
+
+    const { data: orderData, error: orderError } = await supabase
+      .from("orders")
+      .select("customer_id, total, status");
+
+    if (orderError) {
+      console.error("Could not load customer orders:", orderError);
+      alert(`Could not load customer orders: ${orderError.message}`);
+      return;
+    }
+
+    const mappedCustomers: Customer[] = (customerData || []).map(
+      (customer) => {
+        const customerOrders = (orderData || []).filter(
+          (order) => order.customer_id === customer.id
+        );
+
+        const totalSpent = customerOrders
+          .filter((order) => order.status !== "cancelled")
+          .reduce((sum, order) => sum + Number(order.total || 0), 0);
+
+        return {
+          id: customer.id,
+          name: customer.full_name,
+          email: customer.email || "",
+          phone: customer.phone || "",
+          orders: customerOrders.length,
+          totalSpent,
+        };
+      }
+    );
+
+    setCustomers(mappedCustomers);
+  };
+
+  loadCustomers();
+}, [isAdmin]);
 const [customerSearch, setCustomerSearch] = useState("");
 const [selectedCustomerId, setSelectedCustomerId] =
   useState<string | null>(null);
@@ -1055,70 +1235,113 @@ if (!authChecked || !isAdmin) {
               </div>
             </section>
 
-          
-{selectedOrderId && (
+        {selectedOrderId && (
   <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-    <div className="w-full max-w-lg border border-black/10 bg-[#f5f3ee] p-6 shadow-2xl">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-[9px] uppercase tracking-[0.2em] text-[#77736b]">
-            IGBALODE BATA / ORDER DETAILS
-          </p>
-          <h3 className="mt-2 font-display text-2xl">
-            {ordersState.find((order) => order.id === selectedOrderId)?.id}
-          </h3>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setSelectedOrderId(null)}
-          className="border border-black/15 px-3 py-2 text-xs hover:bg-white"
-        >
-          Close
-        </button>
-      </div>
-
+    <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto border border-black/10 bg-[#f5f3ee] p-6 shadow-2xl">
       {ordersState
         .filter((order) => order.id === selectedOrderId)
         .map((order) => (
-          <div key={order.id} className="mt-6 space-y-4 text-xs">
-            <div className="border-b border-black/10 pb-3">
-              <p className="text-[10px] text-[#77736b]">Customer</p>
-              <p className="mt-1 font-medium">{order.customer}</p>
+          <div key={order.id}>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[9px] uppercase tracking-[0.2em] text-[#77736b]">
+                  IGBALODE BATA / ORDER DETAILS
+                </p>
+                <h3 className="mt-2 font-display text-2xl">
+                  {order.id}
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedOrderId(null)}
+                className="border border-black/15 px-3 py-2 text-xs hover:bg-white"
+              >
+                Close
+              </button>
             </div>
 
-            <div className="border-b border-black/10 pb-3">
-              <p className="text-[10px] text-[#77736b]">Product</p>
-              <p className="mt-1 font-medium">{order.product}</p>
+            <div className="mt-6 space-y-5 text-xs">
+              <section className="border-b border-black/10 pb-4">
+                <h4 className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-[#77736b]">
+                  Customer information
+                </h4>
+                <p className="font-medium">{order.customer}</p>
+                <p className="mt-2">{order.customerPhone || "No phone number"}</p>
+                <p className="mt-1">{order.customerEmail || "No email provided"}</p>
+              </section>
+
+              <section className="border-b border-black/10 pb-4">
+                <h4 className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-[#77736b]">
+                  Items ordered
+                </h4>
+
+                {order.items.map((item, index) => (
+                  <div
+                    key={`${item.name}-${index}`}
+                    className="mb-3 border-b border-black/5 pb-3 last:border-0"
+                  >
+                    <p className="font-medium">{item.name}</p>
+                    <p className="mt-1 text-[#77736b]">
+                      Colour: {item.color || "Not specified"} · Size: {item.size || "Not specified"}
+                    </p>
+                    <p className="mt-1">
+                      Quantity: {item.quantity} · Unit price: ₦{item.unitPrice.toLocaleString("en-NG")}
+                    </p>
+                  </div>
+                ))}
+              </section>
+
+              <section className="border-b border-black/10 pb-4">
+                <h4 className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-[#77736b]">
+                  Delivery information
+                </h4>
+                <p className="font-medium">{order.deliveryLocation || "Not specified"}</p>
+                <p className="mt-2">{order.deliveryAddress || "No address provided"}</p>
+                <p className="mt-2">
+                  Delivery fee:{" "}
+                  {order.deliveryFee === null
+                    ? "To be confirmed"
+                    : `₦${Number(order.deliveryFee).toLocaleString("en-NG")}`}
+                </p>
+              </section>
+
+              <section className="border-b border-black/10 pb-4">
+                <h4 className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-[#77736b]">
+                  Payment information
+                </h4>
+                <p>Order amount: <strong>{order.amount}</strong></p>
+                <p className="mt-2">
+                  Payment status: {order.paymentStatus}
+                </p>
+                <p className="mt-2 break-all">
+                  Payment reference: {order.paymentReference || "Not provided"}
+                </p>
+              </section>
+
+              <section>
+                <h4 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#77736b]">
+                  Order status
+                </h4>
+                <p className="font-medium">{order.status}</p>
+                <p className="mt-2 text-[#77736b]">
+                  Order date: {order.date}
+                </p>
+              </section>
             </div>
 
-            <div className="border-b border-black/10 pb-3">
-              <p className="text-[10px] text-[#77736b]">Order amount</p>
-              <p className="mt-1 font-medium">{order.amount}</p>
-            </div>
-
-            <div className="border-b border-black/10 pb-3">
-              <p className="text-[10px] text-[#77736b]">Order date</p>
-              <p className="mt-1 font-medium">{order.date}</p>
-            </div>
-
-            <div>
-              <p className="text-[10px] text-[#77736b]">Current status</p>
-              <p className="mt-1 font-medium">{order.status}</p>
-            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedOrderId(null)}
+              className="mt-7 w-full bg-[#171717] px-5 py-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#33312d]"
+            >
+              Done
+            </button>
           </div>
         ))}
-
-      <button
-        type="button"
-        onClick={() => setSelectedOrderId(null)}
-        className="mt-7 w-full bg-[#171717] px-5 py-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#33312d]"
-      >
-        Done
-      </button>
     </div>
   </div>
-)}  
+)} 
     </>
            )}
  

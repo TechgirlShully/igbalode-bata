@@ -1,6 +1,5 @@
 
 "use client";
-import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { useState } from "react";
 import { useCart } from "../context/CartContext";
@@ -221,7 +220,7 @@ export default function CheckoutPage() {
     });
   };
  
-
+ 
 const handleSubmit = async (
   event: React.FormEvent<HTMLFormElement>
 ) => {
@@ -244,131 +243,64 @@ const handleSubmit = async (
     return;
   }
 
-  // Open a window immediately so the browser does not block WhatsApp
-  // while Supabase is saving the order.
   const whatsappWindow = window.open("about:blank", "_blank");
 
   setIsSubmitting(true);
 
   try {
-    const numericOrderNumber = Number(
-      Date.now().toString().slice(-9)
-    );
-
-    const newOrderNumber = `IGB-${numericOrderNumber}`;
-
-    // 1. Find an existing customer by phone number.
-    const { data: existingCustomer, error: customerLookupError } =
-      await supabase
-        .from("customers")
-        .select("id")
-        .eq("phone", form.phone.trim())
-        .limit(1)
-        .maybeSingle();
-
-    if (customerLookupError) throw customerLookupError;
-
-    // 2. Update the existing customer or create a new one.
-    let customerId: string;
-
-    const customerData = {
-      full_name: form.name.trim(),
-      phone: form.phone.trim(),
-      email: form.email.trim() || null,
-      address: form.address.trim(),
-      city: form.city.trim(),
-      state: form.state.trim(),
-    };
-
-    if (existingCustomer) {
-      const { data, error } = await supabase
-        .from("customers")
-        .update(customerData)
-        .eq("id", existingCustomer.id)
-        .select("id")
-        .single();
-
-      if (error) throw error;
-
-      customerId = data.id;
-    } else {
-      const { data, error } = await supabase
-        .from("customers")
-        .insert(customerData)
-        .select("id")
-        .single();
-
-      if (error) throw error;
-
-      customerId = data.id;
-    }
-
-    // 3. Prepare the delivery details.
-    const deliveryOption = isOutsideLagos
-      ? "Outside Lagos"
-      : form.deliveryLocation === "pickup"
-        ? "Pickup"
-        : selectedDeliveryZone
-          ? `Lagos Delivery - Zone ${selectedDeliveryIndex + 1}`
-          : "Not selected";
-
-    // 4. Save the order.
-    const { data: savedOrder, error: orderError } = await supabase
-      .from("orders")
-      .insert({
-        order_number: numericOrderNumber,
-        customer_id: customerId,
-        delivery_location: deliveryOption,
-        delivery_address: form.address.trim(),
-        delivery_fee: isOutsideLagos ? null : deliveryFee,
+    const response = await fetch("/api/checkout", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        fullName: form.name,
+        phone: form.phone,
+        email: form.email,
+        address: form.address,
+        city: form.city,
+        state: form.state,
+        deliveryLocation: isOutsideLagos
+          ? "Outside Lagos"
+          : form.deliveryLocation === "pickup"
+            ? "Pickup"
+            : `Lagos Delivery Zone ${selectedDeliveryIndex + 1}`,
+        deliveryFee: isOutsideLagos ? null : deliveryFee,
         subtotal,
         total: isOutsideLagos ? null : total,
-        payment_reference: isOutsideLagos
-          ? null
-          : form.paymentReference.trim(),
-        payment_status: "pending",
-        status: "pending",
-      })
-      .select("id")
-      .single();
-
-    if (orderError) throw orderError;
-
-    // 5. Save all the products in this order.
-    const orderItems = cart.map((item) => {
-      const price = Number(
-        item.price.replace(/[₦,]/g, "")
-      );
-
-      const isValidUUID =
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-          item.id
-        );
-
-      return {
-        order_id: savedOrder.id,
-        product_id: isValidUUID ? item.id : null,
-        product_name: item.name,
-        color: item.color || null,
-        size: item.size || null,
-        quantity: item.quantity,
-        unit_price: price,
-      };
+        paymentReference: form.paymentReference,
+        items: cart.map((item) => ({
+          name: item.name,
+          quantity: item.quantity,
+          unit_price: Number(item.price.replace(/[₦,]/g, "")),
+          color: item.color,
+          size: item.size,
+        })),
+      }),
     });
 
-    const { error: itemsError } = await supabase
-      .from("order_items")
-      .insert(orderItems);
+    const result = await response.json();
 
-    if (itemsError) throw itemsError;
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "Could not save your order.");
+    }
 
-    // 6. Prepare the WhatsApp message.
+    const newOrderNumber = `IGB-${String(result.orderNumber).padStart(6, "0")}`;
+
     const formattedItems = cart
       .map(
         (item) =>
           `• ${item.name} — ${item.color} — Size ${item.size} — Qty: ${item.quantity}`
       )
       .join("\n");
+
+    const deliveryOption = isOutsideLagos
+      ? "Outside Lagos — Delivery quote requested"
+      : form.deliveryLocation === "pickup"
+        ? "Pickup — FREE"
+        : selectedDeliveryZone
+          ? `Lagos Delivery — ₦${selectedDeliveryZone.price.toLocaleString()}`
+          : "Not selected";
 
     const message = isOutsideLagos
       ? `
@@ -435,19 +367,17 @@ Please confirm my order. Thank you.
     const whatsappUrl =
       `https://wa.me/2347082065518?text=${encodeURIComponent(message)}`;
 
-    // 7. Open the WhatsApp message.
     if (whatsappWindow) {
       whatsappWindow.location.href = whatsappUrl;
     } else {
-      window.location.href = whatsappUrl;
+      window.open(whatsappUrl, "_blank");
     }
 
     setOrderNumber(newOrderNumber);
 
-    // Keep the cart for outside-Lagos quote requests.
-    if (!isOutsideLagos) {
+    
       clearCart();
-    }
+    
 
     setOrderSent(true);
   } catch (error) {
@@ -466,6 +396,7 @@ Please confirm my order. Thank you.
     setIsSubmitting(false);
   }
 };
+
  
 
   // Order confirmation screen
@@ -503,12 +434,7 @@ Please confirm my order. Thank you.
               : "Your order details have been prepared and WhatsApp has been opened for you to send your order to IGBALODE BATA. We'll confirm your payment and delivery details once your message is received."}
           </p>
 
-          {isOutsideLagos && (
-            <p className="mt-5 text-xs leading-6 text-[#77736b]">
-              Your items are still in your bag while your delivery fee is being
-              confirmed.
-            </p>
-          )}
+          
 
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <Link
