@@ -125,6 +125,7 @@ export type Product = {
   category: string;
   price: string;
   description: string;
+  images: string[];
   colors: {
     name: string;
     image: string;

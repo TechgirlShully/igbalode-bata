@@ -29,7 +29,14 @@ export default function ProductDetails({
   const { addToCart } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
 
-  const currentImage = product.colors[selectedColor].image;
+  const currentImage =
+  product.colors?.[selectedColor]?.image ||
+  product.colors?.[0]?.image ||
+  product.images?.[0] ||
+  null;
+  
+  const currentColor = product.colors?.[selectedColor] || product.colors?.[0];
+
   const [showSizeGuide, setShowSizeGuide] = useState(false);
 
   return (
@@ -50,9 +57,9 @@ export default function ProductDetails({
           {/* Product Image */}
           <div className="relative aspect-[4/5] overflow-hidden bg-[#e8e3d9]">
             <Image
-              src={currentImage}
-              alt={product.name}
-              fill
+  src={currentImage || "/products/men/ademola.jpg"}
+  alt={product.name}
+  fill
               priority
               className="object-contain p-4 sm:p-6"
             />
@@ -87,12 +94,12 @@ export default function ProductDetails({
                 </p>
 
                 <p className="text-xs text-[#77736b]">
-                  {product.colors[selectedColor].name}
+                  {currentColor?.name || "Default"}
                 </p>
               </div>
 
               <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
-                {product.colors.map((color, index) => (
+                {(product.colors || []).map((color, index) => (
                   <button
                     key={color.name}
                     onClick={() => setSelectedColor(index)}
@@ -202,7 +209,7 @@ export default function ProductDetails({
       id: productId,
       name: product.name,
       price: product.price,
-      image: currentImage,
+      image: currentImage || product.images?.[0] || "",
       color: product.colors[selectedColor].name,
       size: selectedSize,
       quantity,
@@ -232,7 +239,7 @@ export default function ProductDetails({
       id: productId,
       name: product.name,
       price: product.price,
-      image: currentImage,
+      image: currentImage || product.images?.[0] || "",
       category: product.category,
     })
   }

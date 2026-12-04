@@ -47,6 +47,7 @@ function ShopPageContent() {
   const searchParams = useSearchParams();
   const categoryFilter = searchParams.get("category");
   const [products, setProducts] = useState<ShopProduct[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
   const loadProducts = async () => {
@@ -57,9 +58,10 @@ function ShopPageContent() {
       .order("created_at", { ascending: false });
 
     if (error) {
-      console.error("Could not load products:", error);
-      return;
-    }
+  console.error("Could not load products:", error);
+  setIsLoading(false);
+  return;
+}
 
     const mappedProducts: ShopProduct[] = (data || []).map((product) => {
       const category = String(product.category || "");
@@ -84,6 +86,7 @@ function ShopPageContent() {
     });
 
     setProducts(mappedProducts);
+    setIsLoading(false);
   };
 
   loadProducts();
@@ -287,7 +290,13 @@ function ShopPageContent() {
           {/* PRODUCT GRID */}
           <div className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
 
-            {filteredProducts.length > 0 ? (
+              {isLoading ? (
+  <div className="col-span-full flex min-h-[350px] items-center justify-center">
+    <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-[#77736b]">
+      Loading collection...
+    </p>
+  </div>
+) : filteredProducts.length > 0 ? (
               filteredProducts.map((product, index) => (
                 <motion.article
                   key={product.id}

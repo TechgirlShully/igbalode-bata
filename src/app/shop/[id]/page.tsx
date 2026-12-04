@@ -27,14 +27,24 @@ type SupabaseProduct = {
 };
 
 function formatProduct(product: SupabaseProduct) {
+  const colors = Array.isArray(product.color)
+    ? product.color
+    : [];
+
   return {
-    name: product.name,
-    category: product.category,
-    price: `₦${Number(product.price).toLocaleString("en-NG")}`,
-    description: product.description,
-    colors: product.color || [],
-    sizes: product.sizes || [],
-  };
+  name: product.name,
+  category: product.category,
+  price: `₦${Number(product.price).toLocaleString("en-NG")}`,
+  description: product.description,
+  images: product.images || [],
+  colors: colors.length
+  ? colors
+  : (product.images || []).map((image, index) => ({
+      name: index === 0 ? "Wine" : `Colour ${index + 1}`,
+      image,
+    })),
+  sizes: product.sizes || [],
+};
 }
 
 export async function generateMetadata({
@@ -48,9 +58,14 @@ export async function generateMetadata({
   .eq("is_active", true)
   .maybeSingle();
 
+  console.log("PRODUCT FROM SUPABASE:", JSON.stringify(productData, null, 2));
+
 const product = productData
   ? formatProduct(productData as SupabaseProduct)
   : null;
+
+  console.log("SUPABASE PRODUCT:", productData);
+console.log("FORMATTED PRODUCT:", product);
 
   if (!product) {
     return {
@@ -111,6 +126,8 @@ export default async function ProductPage({
   .eq("id", id)
   .eq("is_active", true)
   .maybeSingle();
+
+  console.log("COLOUR DATA:", productData?.color);
 
 const product = productData
   ? formatProduct(productData as SupabaseProduct)

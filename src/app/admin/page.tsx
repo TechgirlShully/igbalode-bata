@@ -305,6 +305,7 @@ useEffect(() => {
 const [productFormOpen, setProductFormOpen] = useState(false);
 const [editingProductId, setEditingProductId] = useState<string | null>(null);
 const [productForm, setProductForm] = useState(emptyProductForm);
+const [uploadingImage, setUploadingImage] = useState(false);
 const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null); 
 
   const filteredProducts = products.filter((product) =>
@@ -355,6 +356,11 @@ const openEditProductForm = (product: Product) => {
 
 const saveProduct = async (event: React.FormEvent<HTMLFormElement>) => {
   event.preventDefault();
+
+  if (uploadingImage) {
+  alert("Please wait for the image upload to finish.");
+  return;
+}
 
   const numericPrice = Number(productForm.price);
   const numericStock = Number(productForm.stock);
@@ -450,6 +456,51 @@ const saveProduct = async (event: React.FormEvent<HTMLFormElement>) => {
   setProductForm({ ...emptyProductForm });
   setSearch("");
   setActivePage("Products");
+};
+
+const uploadProductImage = async (
+  event: React.ChangeEvent<HTMLInputElement>
+) => {
+  const file = event.target.files?.[0];
+
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    alert("Please select an image file.");
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    alert("Image must be 5MB or smaller.");
+    return;
+  }
+
+  setUploadingImage(true);
+
+  const fileName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, "-")}`;
+
+  const { error } = await supabase.storage
+    .from("product-images")
+    .upload(fileName, file);
+
+  if (error) {
+    console.error("Image upload failed:", error);
+    alert(`Image upload failed: ${error.message}`);
+    setUploadingImage(false);
+    return;
+  }
+
+  const { data } = supabase.storage
+    .from("product-images")
+    .getPublicUrl(fileName);
+
+  setProductForm((current) => ({
+    ...current,
+    image: data.publicUrl,
+  }));
+
+  setUploadingImage(false);
+  alert("Image uploaded successfully!");
 };
 
 
@@ -1678,21 +1729,37 @@ if (!authChecked || !isAdmin) {
           />
         </label>
 
-        <label className="text-xs sm:col-span-2">
-          Product image path *
-          <input
-            required
-            value={productForm.image}
-            onChange={(e) =>
-              setProductForm({ ...productForm, image: e.target.value })
-            }
-            placeholder="/products/men/your-image.jpg"
-            className="mt-2 w-full border border-black/15 bg-white px-3 py-3 outline-none focus:border-black"
-          />
-          <span className="mt-1 block text-[10px] text-[#77736b]">
-            Use an image already inside your project's public folder.
-          </span>
-        </label>
+        <div className="text-xs sm:col-span-2">
+  <label className="block">
+    Product image *
+    <input
+      type="file"
+      accept="image/*"
+      onChange={uploadProductImage}
+      disabled={uploadingImage}
+      className="mt-2 block w-full border border-black/15 bg-white px-3 py-3 text-xs"
+    />
+  </label>
+
+  {uploadingImage && (
+    <p className="mt-2 text-[10px] text-[#77736b]">
+      Uploading image...
+    </p>
+  )}
+
+  {productForm.image && (
+    <div className="mt-3">
+      <p className="mb-2 text-[10px] text-[#77736b]">
+        Selected product image:
+      </p>
+      <img
+        src={productForm.image}
+        alt="Product preview"
+        className="h-32 w-28 border border-black/10 bg-white object-contain p-2"
+      />
+    </div>
+  )}
+</div>
 
         <label className="text-xs">
           Available sizes
@@ -1743,9 +1810,14 @@ if (!authChecked || !isAdmin) {
 
         <button
           type="submit"
+          disabled={uploadingImage}
           className="bg-[#171717] px-5 py-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#33312d]"
         >
-          {editingProductId ? "Save changes" : "Add product"}
+          {uploadingImage
+  ? "Uploading image..."
+  : editingProductId
+    ? "Save changes"
+    : "Add product"}
         </button>
       </div>
     </form>
