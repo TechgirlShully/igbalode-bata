@@ -9,9 +9,9 @@ import { useWishlist } from "../context/WishlistContext";
 
 const links = [
   { name: "Shop", href: "/shop" },
-  { name: "Men", href: "#men" },
-  { name: "Women", href: "#women" },
-  { name: "Kids", href: "#kids" },
+  { name: "Men", href: "/shop?category=men" },
+  { name: "Women", href: "/shop?category=women" },
+  { name: "Kids", href: "/shop?category=kids" },
   { name: "About", href: "#about" },
 ];
 
@@ -224,16 +224,12 @@ export default function Navbar() {
       <div key={link.name} className="border-b border-white/10">
         <div className="flex items-center justify-between">
           <a
-            href={link.href}
-            onClick={() => {
-              if (!hasCategories) {
-                setMenuOpen(false);
-              }
-            }}
-            className="flex-1 py-5 font-display text-4xl"
-          >
-            {link.name}
-          </a>
+  href={link.href}
+  onClick={() => setMenuOpen(false)}
+  className="flex-1 py-5 font-display text-4xl"
+>
+  {link.name}
+</a>
 
           {hasCategories && (
             <button
