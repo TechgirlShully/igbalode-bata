@@ -64,26 +64,41 @@ function ShopPageContent() {
 }
 
     const mappedProducts: ShopProduct[] = (data || []).map((product) => {
-      const category = String(product.category || "");
-      const lowerCategory = category.toLowerCase();
+  const category = String(product.category || "");
 
-      return {
-  id: product.id,
-  name: product.name,
-  category: lowerCategory.includes("women")
-    ? "Women"
-    : lowerCategory.includes("kids")
-      ? "Kids"
-      : lowerCategory.includes("bag")
-        ? "Bags"
-        : "Men",
-  type: category,
-  price: `₦${Number(product.price).toLocaleString("en-NG")}`,
-  image: product.images?.[0] || "",
-  colors: product.color || [],
-  sizes: product.sizes || [],
-};
-    });
+  const categoryParts = category
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  const department = categoryParts.find((item) =>
+    ["men", "women", "kids"].includes(item.toLowerCase())
+  );
+
+  const productCategory =
+    department ||
+    (categoryParts.some((item) => item.toLowerCase() === "bags")
+      ? "Bags"
+      : "Men");
+
+  const productTypes = categoryParts
+    .filter(
+      (item) =>
+        !["men", "women", "kids"].includes(item.toLowerCase())
+    )
+    .join(", ");
+
+  return {
+    id: product.id,
+    name: product.name,
+    category: productCategory,
+    type: productTypes || category,
+    price: `₦${Number(product.price).toLocaleString("en-NG")}`,
+    image: product.images?.[0] || "",
+    colors: product.color || [],
+    sizes: product.sizes || [],
+  };
+});
 
     setProducts(mappedProducts);
     setIsLoading(false);
@@ -142,8 +157,8 @@ function ShopPageContent() {
           return type.includes("slipper");
 
         case "bags":
-          return category.includes("bag");
-
+  return type.includes("bag") || category.includes("bag");
+  
         case "girls":
           return category === "kids" && type.includes("girl");
 

@@ -1685,18 +1685,51 @@ if (!authChecked || !isAdmin) {
           />
         </label>
 
-        <label className="text-xs">
-          Category *
+        <div className="text-xs">
+  <p className="mb-3">Product categories *</p>
+
+  <div className="grid grid-cols-2 gap-3 border border-black/15 bg-white p-4">
+    {[
+      "Men",
+      "Women",
+      "Kids",
+      "Mules",
+      "Half Shoes",
+      "Loafers",
+      "Slippers",
+      "Party Shoes",
+      "Office Shoes",
+      "Bags",
+    ].map((category) => {
+      const selectedCategories = productForm.category
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+
+      return (
+        <label key={category} className="flex items-center gap-2">
           <input
-            required
-            value={productForm.category}
-            onChange={(e) =>
-              setProductForm({ ...productForm, category: e.target.value })
-            }
-            placeholder="e.g. Men's Mule"
-            className="mt-2 w-full border border-black/15 bg-white px-3 py-3 outline-none focus:border-black"
+            type="checkbox"
+            checked={selectedCategories.includes(category)}
+            onChange={(e) => {
+              const updatedCategories = e.target.checked
+                ? [...selectedCategories, category]
+                : selectedCategories.filter(
+                    (item) => item !== category
+                  );
+
+              setProductForm({
+                ...productForm,
+                category: updatedCategories.join(", "),
+              });
+            }}
           />
+          {category}
         </label>
+      );
+    })}
+  </div>
+</div>
 
         <label className="text-xs">
           Price in naira *
