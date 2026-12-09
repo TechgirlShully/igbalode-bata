@@ -16,8 +16,9 @@ type SupabaseProduct = {
   category: string;
   description: string;
   price: number;
+  sale_price: number | null;
   images: string[];
-  color: {
+  colors: {
     name: string;
     image: string;
   }[];
@@ -27,14 +28,18 @@ type SupabaseProduct = {
 };
 
 function formatProduct(product: SupabaseProduct) {
-  const colors = Array.isArray(product.color)
-    ? product.color
+  const colors = Array.isArray(product.colors)
+    ? product.colors
     : [];
 
   return {
   name: product.name,
   category: product.category,
   price: `₦${Number(product.price).toLocaleString("en-NG")}`,
+  salePrice:
+  product.sale_price == null
+    ? null
+    : Number(product.sale_price),
   description: product.description,
   images: product.images || [],
   colors: colors.length
@@ -127,7 +132,7 @@ export default async function ProductPage({
   .eq("is_active", true)
   .maybeSingle();
 
-  console.log("COLOUR DATA:", productData?.color);
+  console.log("COLOUR DATA:", productData?.colors);
 
 const product = productData
   ? formatProduct(productData as SupabaseProduct)

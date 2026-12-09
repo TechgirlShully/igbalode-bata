@@ -17,7 +17,7 @@ export default function ProductDetails({
   product,
   productId,
 }: {
-  product: Product;
+  product: Product & { salePrice?: number | null };
   productId: string;
 }) {
 
@@ -36,6 +36,11 @@ export default function ProductDetails({
   null;
   
   const currentColor = product.colors?.[selectedColor] || product.colors?.[0];
+
+  const effectivePrice =
+  product.salePrice != null && product.salePrice > 0
+    ? `₦${product.salePrice.toLocaleString("en-NG")}`
+    : product.price;
 
   const [showSizeGuide, setShowSizeGuide] = useState(false);
 
@@ -76,9 +81,22 @@ export default function ProductDetails({
               {product.name}
             </h1>
 
-            <p className="mt-5 text-lg font-medium text-[#1c1b18]">
-              {product.price}
-            </p>
+           <div className="mt-5">
+  {product.salePrice != null && product.salePrice > 0 ? (
+    <div className="flex items-center gap-3">
+      <span className="text-lg font-semibold text-[#1c1b18]">
+        {effectivePrice}
+      </span>
+      <span className="text-sm text-[#77736b] line-through">
+        {product.price}
+      </span>
+    </div>
+  ) : (
+    <p className="text-lg font-medium text-[#1c1b18]">
+      {product.price}
+    </p>
+  )}
+</div> 
 
             <p className="mt-6 max-w-[500px] text-sm leading-7 text-[#68645d]">
               {product.description}
@@ -208,7 +226,7 @@ export default function ProductDetails({
     addToCart({
       id: productId,
       name: product.name,
-      price: product.price,
+      price: effectivePrice,
       image: currentImage || product.images?.[0] || "",
       color: product.colors[selectedColor].name,
       size: selectedSize,
@@ -238,7 +256,7 @@ export default function ProductDetails({
     toggleWishlist({
       id: productId,
       name: product.name,
-      price: product.price,
+      price: effectivePrice,
       image: currentImage || product.images?.[0] || "",
       category: product.category,
     })

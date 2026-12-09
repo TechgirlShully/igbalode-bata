@@ -120,7 +120,7 @@ export default function DeliveryPage() {
                 href="https://wa.me/2347082065518"
                 className="font-medium text-[#171717] underline underline-offset-4"
               >
-                0708 206 5518
+              07048929600 -  0708 206 5518
               </a>
             </p>
           </div>

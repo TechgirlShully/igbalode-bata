@@ -1,10 +1,11 @@
 
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import { useCart } from "../context/CartContext";
 
-const deliveryZones = [
+const defaultDeliveryZones = [
   {
     price: 2500,
     locations: ["Abule Egba",
@@ -167,6 +168,15 @@ const deliveryZones = [
   },
 ];
 
+type DeliveryZone = {
+  id?: number;
+  name?: string;
+  price: number;
+  locations: string[];
+  sort_order?: number;
+  active?: boolean;
+};
+
 export default function CheckoutPage() {
   const { cart, clearCart } = useCart();
 
@@ -174,16 +184,49 @@ export default function CheckoutPage() {
   const [orderNumber, setOrderNumber] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [form, setForm] = useState({
-    name: "",
-    phone: "",
-    email: "",
-    address: "",
-    city: "",
-    state: "",
-    deliveryLocation: "",
-    paymentReference: "",
-  });
+  
+const [deliveryZones, setDeliveryZones] =
+  useState<DeliveryZone[]>(defaultDeliveryZones);
+
+const [form, setForm] = useState({
+  name: "",
+  phone: "",
+  email: "",
+  address: "",
+  city: "",
+  state: "",
+  deliveryLocation: "",
+  paymentReference: "",
+});
+
+
+  useEffect(() => {
+  let active = true;
+
+  const loadDeliveryZones = async () => {
+    const { data, error } = await supabase
+      .from("delivery_zones")
+      .select("id, name, price, locations, sort_order, active")
+      .eq("active", true)
+      .order("sort_order", { ascending: true });
+
+    if (error) {
+      console.error("Error loading delivery zones:", error);
+      return;
+    }
+
+    if (active && data && data.length > 0) {
+      setDeliveryZones(data);
+    }
+  };
+
+  loadDeliveryZones();
+
+  return () => {
+    active = false;
+  };
+}, []);
+
 
   const subtotal = cart.reduce(
     (total, item) =>
@@ -595,8 +638,9 @@ Please confirm my order. Thank you.
                 </p>
 
                 <div className="mt-5 space-y-3">
+
                   {/* Lagos Delivery Zones */}
-                  {deliveryZones.map((zone, index) => {
+                  {deliveryZones.map((zone: DeliveryZone, index: number) => {
                     const selected =
                       form.deliveryLocation === `zone-${index}`;
 
@@ -753,7 +797,7 @@ Please confirm my order. Thank you.
                         </p>
 
                         <p className="mt-1 text-sm font-medium">
-                          YOUR BANK NAME
+                          OPAY
                         </p>
                       </div>
 
@@ -763,7 +807,7 @@ Please confirm my order. Thank you.
                         </p>
 
                         <p className="mt-1 text-sm font-medium">
-                          IGBALODE BATA
+                          JOLAOSHO QUDUS
                         </p>
                       </div>
 
@@ -773,7 +817,7 @@ Please confirm my order. Thank you.
                         </p>
 
                         <p className="mt-1 text-sm font-medium">
-                          0000000000
+                          7048929600
                         </p>
                       </div>
 

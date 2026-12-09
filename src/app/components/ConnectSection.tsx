@@ -24,7 +24,7 @@ const contacts = [
   },
   {
     icon: Phone,
-    label: "Phone / WhatsApp",
+    label: "Phone - WhatsApp",
     value: "+234 708 206 5518",
     href: "tel:+2347082065518",
   },

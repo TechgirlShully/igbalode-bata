@@ -19,6 +19,7 @@ type ShopProduct = {
   category: string;
   type: string;
   price: string;
+  salePrice?: number | null;
   image: string;
   colors: {
     name: string;
@@ -94,6 +95,7 @@ function ShopPageContent() {
     category: productCategory,
     type: productTypes || category,
     price: `₦${Number(product.price).toLocaleString("en-NG")}`,
+    salePrice: product.sale_price == null ? null : Number(product.sale_price),
     image: product.images?.[0] || "",
     colors: product.color || [],
     sizes: product.sizes || [],
@@ -419,9 +421,22 @@ function ShopPageContent() {
                         </h2>
                       </div>
 
-                      <p className="shrink-0 text-[10px] font-medium text-[#1c1b18] sm:text-xs">
-                        {product.price}
-                      </p>
+                      <div className="shrink-0 text-right">
+  {product.salePrice != null && product.salePrice > 0 ? (
+    <>
+      <p className="text-[10px] text-[#77736b] line-through sm:text-xs">
+        {product.price}
+      </p>
+      <p className="mt-1 text-[10px] font-semibold text-[#1c1b18] sm:text-xs">
+        ₦{product.salePrice.toLocaleString("en-NG")}
+      </p>
+    </>
+  ) : (
+    <p className="text-[10px] font-medium text-[#1c1b18] sm:text-xs">
+      {product.price}
+    </p>
+  )}
+</div>
 
                     </div>
                   </div>

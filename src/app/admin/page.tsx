@@ -67,6 +67,7 @@ type Product = {
   name: string;
   category: string;
   price: string;
+    salePrice?: number | null;
   image: string;
   stock: number;
   description?: string;
@@ -86,6 +87,19 @@ export default function AdminPage() {
   const router = useRouter();
 
 const [authChecked, setAuthChecked] = useState(false);
+const [storeSettings, setStoreSettings] = useState({
+  store_name: "IGBALODE BATA",
+  store_email: "",
+  store_phone: "",
+  store_address: "",
+  bank_name: "",
+  account_name: "",
+  account_number: "",
+  lagos_delivery_fee: 0,
+  outside_lagos_delivery_note: "",
+  free_pickup: true,
+  store_open: true,
+});
 const [isAdmin, setIsAdmin] = useState(false);
 const [adminEmail, setAdminEmail] = useState("");
 
@@ -93,75 +107,17 @@ const [adminEmail, setAdminEmail] = useState("");
   const [currentDate, setCurrentDate] = useState("");
   const [search, setSearch] = useState("");  
 
-  useEffect(() => {
-  let mounted = true;
 
-  const verifyAdmin = async () => {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+const [mobileMenu, setMobileMenu] = useState(false);
+const [products, setProducts] = useState<Product[]>([]);
+const [ordersState, setOrdersState] = useState<Order[]>(orders);
+const [orderStatusFilter, setOrderStatusFilter] = useState("All");
 
-    if (!session) {
-      router.replace("/admin/login");
-      if (mounted) setAuthChecked(true);
-      return;
-    }
-
-    const { data: profile, error } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", session.user.id)
-      .single();
-
-    if (error || profile?.role !== "admin") {
-      await supabase.auth.signOut();
-      router.replace("/admin/login");
-      if (mounted) setAuthChecked(true);
-      return;
-    }
-
-    if (mounted) {
-      setAdminEmail(session.user.email ?? "");
-      setIsAdmin(true);
-      setAuthChecked(true);
-    }
-  };
-
-  verifyAdmin();
-
-  const {
-    data: { subscription },
-  } = supabase.auth.onAuthStateChange((event) => {
-    if (event === "SIGNED_OUT") {
-      router.replace("/admin/login");
-    }
-  });
-
-  return () => {
-    mounted = false;
-    subscription.unsubscribe();
-  };
-}, [router]);
-
-  useEffect(() => {
-    setCurrentDate(
-      new Date().toLocaleDateString("en-NG", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
-    );
-  }, []);
-  const [mobileMenu, setMobileMenu] = useState(false);
- const [products, setProducts] = useState<Product[]>([]); 
-  const [ordersState, setOrdersState] = useState<Order[]>(orders);
-  const [orderStatusFilter, setOrderStatusFilter] = useState("All");
-
- const emptyProductForm = {
+const emptyProductForm = {
   name: "",
   category: "",
   price: "",
+  salePrice: "",
   image: "",
   stock: "0",
   sizes: "",
@@ -172,135 +128,376 @@ const [adminEmail, setAdminEmail] = useState("");
 const [productsLoaded, setProductsLoaded] = useState(false);
 const [productError, setProductError] = useState("");
 
-useEffect(() => {
+const [adminDeliveryZones, setAdminDeliveryZones] = useState<
+  {
+    id: number;
+    name: string;
+    price: number;
+    locations: string[];
+    sort_order: number;
+    active: boolean;
+  }[]
+>([]);
 
+const [deliveryZonesLoading, setDeliveryZonesLoading] = useState(false);
+const [deliveryZonesSaving, setDeliveryZonesSaving] = useState(false);
+
+useEffect(() => {
+  let mounted = true;
+
+  const verifyAdmin = async () => {
+    const { data: sessionData } = await supabase.auth.getSession();
+
+    if (!sessionData.session) {
+      router.replace("/admin/login");
+      if (mounted) setAuthChecked(true);
+      return;
+    }
+
+    const user = sessionData.session.user;
+
+    const { data: profile, error } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (error || profile?.role !== "admin") {
+      await supabase.auth.signOut();
+      router.replace("/admin/login");
+      if (mounted) setAuthChecked(true);
+      return;
+    }
+
+    if (mounted) {
+      setAdminEmail(user.email ?? "");
+      setIsAdmin(true);
+      setAuthChecked(true);
+    }
+  };
+
+  verifyAdmin();
+
+  return () => {
+    mounted = false;
+  };
+}, [router]);
+
+useEffect(() => {
   if (!isAdmin) return;
+
+  const loadStoreSettings = async () => {
+    const { data, error } = await supabase
+      .from("store_settings")
+      .select("*")
+      .eq("id", 1)
+      .single();
+
+    if (error) {
+      console.error("Error loading store settings:", error);
+      return;
+    }
+
+    if (data) {
+  setStoreSettings((prev) => ({
+    ...prev,
+    ...data,
+    store_name: data.store_name ?? "",
+    store_email: data.store_email ?? "",
+    store_phone: data.store_phone ?? "",
+    store_address: data.store_address ?? "",
+    bank_name: data.bank_name ?? "",
+    account_name: data.account_name ?? "",
+    account_number: data.account_number ?? "",
+    outside_lagos_delivery_note:
+      data.outside_lagos_delivery_note ?? "",
+    lagos_delivery_fee: data.lagos_delivery_fee ?? 0,
+    free_pickup: data.free_pickup ?? true,
+    store_open: data.store_open ?? true,
+  }));
+}
+  };
+
+  loadStoreSettings();
+}, [isAdmin]);
+
+const saveStoreSettings = async () => {
+  const { error } = await supabase
+    .from("store_settings")
+    .update({
+      ...storeSettings,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", 1);
+
+  if (error) {
+    console.error("Error saving store settings:", error);
+    alert("Could not save store settings. Please try again.");
+    return;
+  }
+
+  alert("Store settings saved successfully.");
+};
+
+const saveDeliveryZone = async (zone: (typeof adminDeliveryZones)[number]) => {
+  setDeliveryZonesSaving(true);
+
+  const { error } = await supabase
+    .from("delivery_zones")
+    .update({
+      name: zone.name,
+      price: zone.price,
+      locations: zone.locations,
+      sort_order: zone.sort_order,
+      active: zone.active,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", zone.id);
+
+  setDeliveryZonesSaving(false);
+
+  if (error) {
+    console.error("Error saving delivery zone:", error);
+    alert("Could not save delivery zone. Please try again.");
+    return;
+  }
+
+  alert(`${zone.name} saved successfully.`);
+};
+
+
+const addDeliveryZone = async () => {
+  setDeliveryZonesSaving(true);
+
+  const nextOrder =
+    adminDeliveryZones.length > 0
+      ? Math.max(...adminDeliveryZones.map((zone) => zone.sort_order)) + 1
+      : 1;
+
+  const { data, error } = await supabase
+    .from("delivery_zones")
+    .insert({
+      name: `Zone ${nextOrder}`,
+      price: 0,
+      locations: [],
+      sort_order: nextOrder,
+      active: true,
+    })
+    .select()
+    .single();
+
+  setDeliveryZonesSaving(false);
+
+  if (error) {
+    console.error("Error adding delivery zone:", error);
+    alert("Could not add delivery zone.");
+    return;
+  }
+
+  setAdminDeliveryZones((prev) => [...prev, data]);
+};
+
+
+const deleteDeliveryZone = async (zoneId: number) => {
+  const confirmed = window.confirm(
+    "Are you sure you want to delete this delivery zone?"
+  );
+
+  if (!confirmed) return;
+
+  setDeliveryZonesSaving(true);
+
+  const { error } = await supabase
+    .from("delivery_zones")
+    .delete()
+    .eq("id", zoneId);
+
+  setDeliveryZonesSaving(false);
+
+  if (error) {
+    console.error("Error deleting delivery zone:", error);
+    alert("Could not delete delivery zone.");
+    return;
+  }
+
+  setAdminDeliveryZones((prev) =>
+    prev.filter((zone) => zone.id !== zoneId)
+  );
+
+  alert("Delivery zone deleted successfully.");
+};
+
+
+
+useEffect(() => {
+  if (!isAdmin) return;
+
   const loadProducts = async () => {
+    setProductsLoaded(false);
+
     const { data, error } = await supabase
       .from("products")
       .select("*")
       .order("created_at", { ascending: true });
 
     if (error) {
-      console.error("Could not load products from Supabase:", error);
+      console.error("Error loading products:", error);
       setProductError(error.message);
       setProductsLoaded(true);
       return;
     }
 
-    setProducts((data ?? []).map((item: any) => ({
-      id: item.id,
-      name: item.name,
-      category: item.category,
-      price: `₦${Number(item.price).toLocaleString("en-NG")}`,
-      image: item.images?.[0] ?? item.colors?.[0]?.image ?? "/placeholder.png",
+    const formattedProducts: Product[] = (data ?? []).map((item) => ({
+      id: String(item.id),
+      name: item.name ?? "",
+      category: item.category ?? "",
+      price: `₦${Number(item.price ?? 0).toLocaleString("en-NG")}`,
+      salePrice: item.sale_price ?? null,
+      image:
+        item.images?.[0] ??
+        item.colors?.[0]?.image ??
+        "/placeholder.png",
       stock: Number(item.stock ?? 0),
       description: item.description ?? "",
       sizes: item.sizes ?? [],
-      colors: (item.colors ?? []).map((color: { name: string }) => color.name),
-    })));
+      colors: (item.colors ?? []).map(
+        (color: { name?: string; image?: string } | string) =>
+          typeof color === "string" ? color : color.name ?? ""
+      ),
+    }));
+
+    setProducts(formattedProducts);
     setProductsLoaded(true);
+    setProductError("");
   };
 
   loadProducts();
 }, [isAdmin]);
 
 useEffect(() => {
-  if (!isAdmin) return;
+  const loadAdminDeliveryZones = async () => {
+    setDeliveryZonesLoading(true);
 
-  const loadOrders = async () => {
-    const { data: orderData, error: orderError } = await supabase
-      .from("orders")
-      .select("*")
-      .order("created_at", { ascending: false });
+    const { data, error } = await supabase
+      .from("delivery_zones")
+      .select("id, name, price, locations, sort_order, active")
+      .order("sort_order", { ascending: true });
 
-    if (orderError) {
-      console.error("Could not load orders:", orderError);
-      alert(`Could not load orders: ${orderError.message}`);
+    if (error) {
+      console.error("Error loading delivery zones:", error);
+      setDeliveryZonesLoading(false);
       return;
     }
 
-    if (!orderData || orderData.length === 0) {
-      setOrdersState([]);
-      return;
-    }
-
-    const customerIds = [
-      ...new Set(orderData.map((order) => order.customer_id)),
-    ];
-
-    const orderIds = orderData.map((order) => order.id);
-
-    const [
-      { data: customerData, error: customerError },
-      { data: itemData, error: itemError },
-    ] = await Promise.all([
-      supabase
-        .from("customers")
-        .select("*")
-        .in("id", customerIds),
-      supabase
-        .from("order_items")
-        .select("*")
-        .in("order_id", orderIds),
-    ]);
-
-    if (customerError) {
-      console.error("Could not load order customers:", customerError);
-      alert(`Could not load order customers: ${customerError.message}`);
-      return;
-    }
-
-    if (itemError) {
-      console.error("Could not load order items:", itemError);
-      alert(`Could not load order items: ${itemError.message}`);
-      return;
-    }
-
-    const mappedOrders: Order[] = orderData.map((order) => {
-      const customer = customerData?.find(
-        (person) => person.id === order.customer_id
-      );
-
-      const items = (itemData || [])
-        .filter((item) => item.order_id === order.id)
-        .map((item) => ({
-          name: item.product_name,
-          quantity: item.quantity,
-          unitPrice: Number(item.unit_price),
-          color: item.color || "",
-          size: item.size || "",
-        }));
-
-      return {
-        id: String(order.order_number),
-        databaseId: order.id,
-        customer: customer?.full_name || "Unknown customer",
-        customerEmail: customer?.email || "",
-        customerPhone: customer?.phone || "",
-        product: items.map((item) => item.name).join(", "),
-        amount:
-          order.total === null
-            ? "To be confirmed"
-            : `₦${Number(order.total).toLocaleString("en-NG")}`,
-        date: new Date(order.created_at).toLocaleDateString("en-NG"),
-        status:
-          String(order.status || "pending").charAt(0).toUpperCase() +
-          String(order.status || "pending").slice(1),
-        deliveryLocation: order.delivery_location || "",
-        deliveryAddress: order.delivery_address || "",
-        deliveryFee: order.delivery_fee,
-        paymentReference: order.payment_reference || "",
-        paymentStatus: order.payment_status || "pending",
-        items,
-      };
-    });
-
-    setOrdersState(mappedOrders);
+    setAdminDeliveryZones(data ?? []);
+    setDeliveryZonesLoading(false);
   };
 
-  loadOrders();
+  loadAdminDeliveryZones();
+}, []);
+
+useEffect(() => {
+  if (!isAdmin) return;
+
+   
+const loadOrders = async () => {
+  const { data: orderData, error: orderError } = await supabase
+    .from("orders")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (orderError) {
+    console.error("Error loading orders:", orderError);
+    return;
+  }
+
+  const orderIds = (orderData ?? []).map((order) => order.id);
+  const customerIds = [
+    ...new Set(
+      (orderData ?? [])
+        .map((order) => order.customer_id)
+        .filter(Boolean)
+    ),
+  ];
+
+  const { data: customerData, error: customerError } =
+    customerIds.length > 0
+      ? await supabase
+          .from("customers")
+          .select("*")
+          .in("id", customerIds)
+      : { data: [], error: null };
+
+  if (customerError) {
+    console.error("Error loading customers for orders:", customerError);
+    return;
+  }
+
+  const { data: itemData, error: itemError } =
+    orderIds.length > 0
+      ? await supabase
+          .from("order_items")
+          .select("*")
+          .in("order_id", orderIds)
+      : { data: [], error: null };
+
+  if (itemError) {
+    console.error("Error loading order items:", itemError);
+    return;
+  }
+
+  const formattedOrders: Order[] = (orderData ?? []).map((order) => {
+    const customer = (customerData ?? []).find(
+      (item) => item.id === order.customer_id
+    );
+
+    const items: OrderItem[] = (itemData ?? [])
+      .filter((item) => item.order_id === order.id)
+      .map((item) => ({
+        name: item.product_name ?? "",
+        quantity: Number(item.quantity ?? 0),
+        unitPrice: Number(item.unit_price ?? 0),
+        color: item.color ?? "",
+        size: item.size ?? "",
+      }));
+
+    const totalAmount = Number(order.total ?? order.subtotal ?? 0);
+
+    return {
+      id: String(order.order_number ?? order.id),
+      databaseId: String(order.id),
+      customer: customer?.full_name ?? "Guest",
+      customerEmail: customer?.email ?? "",
+      customerPhone: customer?.phone ?? "",
+      product: items.map((item) => item.name).join(", "),
+      amount: `₦${totalAmount.toLocaleString("en-NG")}`,
+      date: order.created_at
+        ? new Date(order.created_at).toLocaleDateString("en-NG", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          })
+        : "",
+      status: order.status ?? "Pending",
+      deliveryLocation: order.delivery_location ?? "",
+      deliveryAddress: order.delivery_address ?? "",
+      deliveryFee:
+        order.delivery_fee === null
+          ? null
+          : Number(order.delivery_fee),
+      paymentReference: order.payment_reference ?? "",
+      paymentStatus: order.payment_status ?? "Pending",
+      items,
+    };
+  });
+
+  setOrdersState(formattedOrders);
+};
+
+loadOrders();
+
 }, [isAdmin]);
+
 
 const [productFormOpen, setProductFormOpen] = useState(false);
 const [editingProductId, setEditingProductId] = useState<string | null>(null);
@@ -345,6 +542,7 @@ const openEditProductForm = (product: Product) => {
     name: product.name,
     category: product.category,
     price: product.price.replace(/[₦,]/g, ""),
+    salePrice: product.salePrice == null ? "" : String(product.salePrice),
     image: product.image,
     stock: String(product.stock),
     sizes: product.sizes?.join(", ") ?? "",
@@ -364,6 +562,22 @@ const saveProduct = async (event: React.FormEvent<HTMLFormElement>) => {
 
   const numericPrice = Number(productForm.price);
   const numericStock = Number(productForm.stock);
+  const numericSalePrice =
+  productForm.salePrice.trim() === ""
+    ? null
+    : Number(productForm.salePrice);
+
+    if (
+  numericSalePrice !== null &&
+  (
+    !Number.isFinite(numericSalePrice) ||
+    numericSalePrice <= 0 ||
+    numericSalePrice >= numericPrice
+  )
+) {
+  alert("Sales price must be greater than zero and lower than the normal price.");
+  return;
+}
 
   if (
     !productForm.name.trim() ||
@@ -416,6 +630,7 @@ const saveProduct = async (event: React.FormEvent<HTMLFormElement>) => {
     slug,
     category: productForm.category.trim(),
     price: numericPrice,
+    sale_price: numericSalePrice,
     images: nextImages,
     colors: nextColors,
     sizes: productForm.sizes.split(",").map((item) => item.trim()).filter(Boolean),
@@ -440,6 +655,7 @@ const saveProduct = async (event: React.FormEvent<HTMLFormElement>) => {
     name: data.name,
     category: data.category,
     price: `₦${Number(data.price).toLocaleString("en-NG")}`,
+    salePrice: data.sale_price == null ? null : Number(data.sale_price),
     image: data.images?.[0] ?? "/placeholder.png",
     stock: Number(data.stock ?? 0),
     description: data.description ?? "",
@@ -1630,16 +1846,310 @@ if (!authChecked || !isAdmin) {
 )}
 
 
-          {activePage === "Settings" && (
-            <section className="border border-black/10 bg-white/60 p-8 sm:p-12">
-              <Settings size={28} strokeWidth={1.3} />
-              <h2 className="mt-5 font-display text-2xl">Store settings</h2>
-              <p className="mt-3 max-w-lg text-sm leading-7 text-[#77736b]">
-                Store details, payment settings, delivery options and admin
-                access will be configured in a later stage.
-              </p>
-            </section>
-          )}
+          
+{activePage === "Settings" && (
+  <section className="space-y-8">
+    <div>
+      <h2 className="font-display text-2xl">Store settings</h2>
+      <p className="mt-2 text-sm text-[#77736b]">
+        Manage your store information, payments and delivery options.
+      </p>
+    </div>
+
+    {/* STORE INFORMATION */}
+    <div className="border border-black/10 bg-white/60 p-6 sm:p-8">
+      <h3 className="mb-6 text-xs uppercase tracking-[0.18em]">
+        Store information
+      </h3>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        {[
+          ["store_name", "Store name"],
+          ["store_email", "Store email"],
+          ["store_phone", "Phone number"],
+          ["store_address", "Store address"],
+        ].map(([field, label]) => (
+          <label key={field} className="block">
+            <span className="mb-2 block text-xs text-[#77736b]">
+              {label}
+            </span>
+            <input
+              value={String(storeSettings[field as keyof typeof storeSettings] ?? "")}
+              onChange={(e) =>
+                setStoreSettings((prev) => ({
+                  ...prev,
+                  [field]: e.target.value,
+                }))
+              }
+              className="w-full border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-black"
+            />
+          </label>
+        ))}
+      </div>
+    </div>
+
+    {/* BANK DETAILS */}
+    <div className="border border-black/10 bg-white/60 p-6 sm:p-8">
+      <h3 className="mb-6 text-xs uppercase tracking-[0.18em]">
+        Bank transfer details
+      </h3>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        {[
+          ["bank_name", "Bank name"],
+          ["account_name", "Account name"],
+          ["account_number", "Account number"],
+        ].map(([field, label]) => (
+          <label key={field} className="block">
+            <span className="mb-2 block text-xs text-[#77736b]">
+              {label}
+            </span>
+            <input
+              value={String(storeSettings[field as keyof typeof storeSettings] ?? "")}
+              onChange={(e) =>
+                setStoreSettings((prev) => ({
+                  ...prev,
+                  [field]: e.target.value,
+                }))
+              }
+              className="w-full border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-black"
+            />
+          </label>
+        ))}
+      </div>
+    </div>
+
+    {/* DELIVERY */}
+    <div className="border border-black/10 bg-white/60 p-6 sm:p-8">
+      <h3 className="mb-6 text-xs uppercase tracking-[0.18em]">
+        Delivery options
+      </h3>
+
+
+{/* INDIVIDUAL LAGOS DELIVERY ZONES */}
+<div className="mb-8 border-b border-black/10 pb-8">
+  <h4 className="mb-2 text-sm font-semibold">
+    Lagos delivery zones
+  </h4>
+
+  <p className="mb-5 text-xs text-[#77736b]">
+    Edit delivery prices and locations for each zone.
+    Changes will reflect on checkout after saving.
+  </p>
+
+  <button
+  type="button"
+  onClick={addDeliveryZone}
+  disabled={deliveryZonesSaving}
+  className="mb-5 border border-black px-5 py-3 text-[10px] uppercase tracking-[0.15em] transition hover:bg-black hover:text-white disabled:opacity-50"
+>
+  + Add delivery zone
+</button>
+
+  {deliveryZonesLoading ? (
+    <p className="text-sm text-[#77736b]">Loading delivery zones...</p>
+  ) : (
+    <div className="space-y-6">
+      {adminDeliveryZones.map((zone) => (
+        <div
+          key={zone.id}
+          className="border border-black/10 p-5"
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label>
+              <span className="mb-2 block text-xs text-[#77736b]">
+                Zone name
+              </span>
+              <input
+                value={zone.name}
+                onChange={(e) =>
+                  setAdminDeliveryZones((prev) =>
+                    prev.map((item) =>
+                      item.id === zone.id
+                        ? { ...item, name: e.target.value }
+                        : item
+                    )
+                  )
+                }
+                className="w-full border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-black"
+              />
+            </label>
+
+            <label>
+              <span className="mb-2 block text-xs text-[#77736b]">
+                Delivery fee (₦)
+              </span>
+              <input
+                type="number"
+                min="0"
+                value={zone.price}
+                onChange={(e) =>
+                  setAdminDeliveryZones((prev) =>
+                    prev.map((item) =>
+                      item.id === zone.id
+                        ? { ...item, price: Number(e.target.value) }
+                        : item
+                    )
+                  )
+                }
+                className="w-full border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-black"
+              />
+            </label>
+          </div>
+
+          <label className="mt-4 block">
+            <span className="mb-2 block text-xs text-[#77736b]">
+              Locations (separate with commas)
+            </span>
+            <textarea
+              value={zone.locations.join(", ")}
+              onChange={(e) =>
+                setAdminDeliveryZones((prev) =>
+                  prev.map((item) =>
+                    item.id === zone.id
+                      ? {
+                          ...item,
+                          locations: e.target.value
+                            .split(",")
+                            .map((location) => location.trim())
+                            .filter(Boolean),
+                        }
+                      : item
+                  )
+                )
+              }
+              rows={3}
+              className="w-full border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-black"
+            />
+          </label>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={zone.active}
+                onChange={(e) =>
+                  setAdminDeliveryZones((prev) =>
+                    prev.map((item) =>
+                      item.id === zone.id
+                        ? { ...item, active: e.target.checked }
+                        : item
+                    )
+                  )
+                }
+                className="h-4 w-4 accent-black"
+              />
+              Available at checkout
+            </label>
+
+            <button
+              type="button"
+              disabled={deliveryZonesSaving}
+              onClick={() => saveDeliveryZone(zone)}
+              className="bg-[#1c1b18] px-5 py-3 text-[10px] uppercase tracking-[0.15em] text-white disabled:opacity-50"
+            >
+              Save zone
+            </button>
+
+            <button
+  type="button"
+  disabled={deliveryZonesSaving}
+  onClick={() => deleteDeliveryZone(zone.id)}
+  className="border border-red-700 px-5 py-3 text-[10px] uppercase tracking-[0.15em] text-red-700 hover:bg-red-700 hover:text-white disabled:opacity-50"
+>
+  Delete zone
+</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  )}
+</div>
+
+
+      <label className="block max-w-sm">
+        <span className="mb-2 block text-xs text-[#77736b]">
+          Lagos delivery fee (₦)
+        </span>
+        <input
+          type="number"
+          min="0"
+          value={storeSettings.lagos_delivery_fee}
+          onChange={(e) =>
+            setStoreSettings((prev) => ({
+              ...prev,
+              lagos_delivery_fee: Number(e.target.value),
+            }))
+          }
+          className="w-full border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-black"
+        />
+      </label>
+
+      <label className="mt-5 block">
+        <span className="mb-2 block text-xs text-[#77736b]">
+          Outside Lagos delivery information
+        </span>
+        <textarea
+          value={storeSettings.outside_lagos_delivery_note}
+          onChange={(e) =>
+            setStoreSettings((prev) => ({
+              ...prev,
+              outside_lagos_delivery_note: e.target.value,
+            }))
+          }
+          rows={3}
+          className="w-full border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-black"
+        />
+      </label>
+
+      <label className="mt-6 flex items-center gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={storeSettings.free_pickup}
+          onChange={(e) =>
+            setStoreSettings((prev) => ({
+              ...prev,
+              free_pickup: e.target.checked,
+            }))
+          }
+          className="h-4 w-4 accent-black"
+        />
+        Enable free store pickup
+      </label>
+    </div>
+
+    {/* STORE AVAILABILITY */}
+    <div className="border border-black/10 bg-white/60 p-6 sm:p-8">
+      <h3 className="mb-5 text-xs uppercase tracking-[0.18em]">
+        Store availability
+      </h3>
+
+      <label className="flex items-center gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={storeSettings.store_open}
+          onChange={(e) =>
+            setStoreSettings((prev) => ({
+              ...prev,
+              store_open: e.target.checked,
+            }))
+          }
+          className="h-4 w-4 accent-black"
+        />
+        Store is currently open for orders
+      </label>
+    </div>
+
+    <button
+      type="button"
+      onClick={saveStoreSettings}
+      className="bg-[#1c1b18] px-8 py-4 text-xs uppercase tracking-[0.15em] text-white transition hover:bg-[#44413b]"
+    >
+      Save settings
+    </button>
+  </section>
+)}
+
 
           
 {productFormOpen && (
@@ -1746,6 +2256,24 @@ if (!authChecked || !isAdmin) {
             className="mt-2 w-full border border-black/15 bg-white px-3 py-3 outline-none focus:border-black"
           />
         </label>
+
+        <label className="text-xs">
+  Sales price (optional)
+  <input
+    type="number"
+    min="1"
+    step="1"
+    value={productForm.salePrice}
+    onChange={(e) =>
+      setProductForm({ ...productForm, salePrice: e.target.value })
+    }
+    placeholder="Leave blank if not on sale"
+    className="mt-2 w-full border border-black/15 bg-white px-3 py-3 outline-none focus:border-black"
+  />
+  <span className="mt-1 block text-[10px] text-[#77736b]">
+    Enter a lower price to put this product on sale.
+  </span>
+</label>
 
         <label className="text-xs">
           Stock quantity *

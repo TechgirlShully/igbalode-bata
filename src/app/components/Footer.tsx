@@ -3,11 +3,11 @@
 import { ArrowUpRight, } from "lucide-react";
 
 const shopLinks = [
-  { name: "All Footwear", href: "#shop" },
-  { name: "Men", href: "#men" },
-  { name: "Women", href: "#women" },
-  { name: "Kids", href: "#kids" },
-  { name: "Bags", href: "#bags" },
+  { name: "All Footwear", href: "/shop" },
+  { name: "Men", href: "/shop?category=men" },
+  { name: "Women", href: "/shop?category=women" },
+  { name: "Kids", href: "/shop?category=kids" },
+  { name: "Bags", href: "/shop?category=bags" },
 ];
 
 
@@ -142,7 +142,7 @@ export default function Footer() {
                 href="tel:+2347082065518"
                 className="block transition-colors hover:text-[#f5f3ee]"
               >
-                +234 708 206 5518
+                +234 704 892 9600
               </a>
 
               <p className="leading-6">
