@@ -2398,10 +2398,10 @@ if (!authChecked || !isAdmin) {
 
           
 {productFormOpen && (
-  <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-4">
+  <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 p-3 sm:items-center sm:p-4">
     <form
       onSubmit={saveProduct}
-      className="my-auto w-full max-w-2xl border border-black/10 bg-[#f5f3ee] p-5 shadow-2xl sm:p-8"
+      className="my-3 w-full max-w-2xl shrink-0 border border-black/10 bg-[#f5f3ee] p-4 shadow-2xl sm:my-auto sm:p-8"
     >
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
@@ -2633,7 +2633,7 @@ if (!authChecked || !isAdmin) {
 
           <footer className="mt-10 flex flex-col justify-between gap-2 border-t border-black/10 pt-5 text-[10px] text-[#77736b] sm:flex-row">
             <p>IGBALODE BATA · Store administration</p>
-            <p>Product catalogue connected to Supabase</p>
+            
           </footer>
         </div>
       </div>
