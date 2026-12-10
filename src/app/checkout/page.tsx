@@ -188,6 +188,19 @@ export default function CheckoutPage() {
 const [deliveryZones, setDeliveryZones] =
   useState<DeliveryZone[]>(defaultDeliveryZones);
 
+  const [storeSettings, setStoreSettings] = useState({
+  lagos_delivery_enabled: true,
+  outside_lagos_delivery_enabled: true,
+  free_pickup: true,
+  pickup_address: "16 Adalemo Street, Oke Koto, Agege",
+  pickup_hours: "Monday-Friday, 10am-6pm",
+  pickup_phone: "07082065518",
+    bank_name: "OPAY",
+  account_name: "JOLAOSHO QUDUS",
+  account_number: "7048929600",
+  store_open: true,
+});
+
 const [form, setForm] = useState({
   name: "",
   phone: "",
@@ -226,6 +239,70 @@ const [form, setForm] = useState({
     active = false;
   };
 }, []);
+
+useEffect(() => {
+  let active = true;
+
+  const loadStoreSettings = async () => {
+    const { data, error } = await supabase
+      .from("store_settings")
+      .select(`
+        lagos_delivery_enabled,
+        outside_lagos_delivery_enabled,
+        free_pickup,
+        pickup_address,
+        pickup_hours,
+        pickup_phone,
+        bank_name,
+        account_name,
+        account_number,
+        store_open
+      `)
+      .eq("id", 1)
+      .single();
+
+    if (error) {
+      console.error("Error loading store settings:", error);
+      return;
+    }
+
+    if (active && data) {
+      setStoreSettings((prev) => ({
+        ...prev,
+        ...data,
+      }));
+    }
+  };
+
+  loadStoreSettings();
+
+  return () => {
+    active = false;
+  };
+}, []);
+
+useEffect(() => {
+  const selected = form.deliveryLocation;
+
+  const isDisabled =
+    (selected.startsWith("zone-") &&
+      !storeSettings.lagos_delivery_enabled) ||
+    (selected === "outside-lagos" &&
+      !storeSettings.outside_lagos_delivery_enabled) ||
+    (selected === "pickup" && !storeSettings.free_pickup);
+
+  if (isDisabled) {
+    setForm((prev) => ({
+      ...prev,
+      deliveryLocation: "",
+    }));
+  }
+}, [
+  form.deliveryLocation,
+  storeSettings.lagos_delivery_enabled,
+  storeSettings.outside_lagos_delivery_enabled,
+  storeSettings.free_pickup,
+]);
 
 
   const subtotal = cart.reduce(
@@ -548,6 +625,8 @@ Please confirm my order. Thank you.
             </h1>
 
             <form onSubmit={handleSubmit} className="mt-10 space-y-8">
+
+
               {/* Customer Information */}
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#77736b]">
@@ -627,6 +706,7 @@ Please confirm my order. Thank you.
                 />
               </div>
 
+
               {/* Delivery Location */}
               <div className="mt-10">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.2em]">
@@ -640,7 +720,7 @@ Please confirm my order. Thank you.
                 <div className="mt-5 space-y-3">
 
                   {/* Lagos Delivery Zones */}
-                  {deliveryZones.map((zone: DeliveryZone, index: number) => {
+                  {storeSettings.lagos_delivery_enabled && deliveryZones.map((zone: DeliveryZone, index: number) => {
                     const selected =
                       form.deliveryLocation === `zone-${index}`;
 
@@ -687,6 +767,7 @@ Please confirm my order. Thank you.
                   })}
 
                   {/* Pickup */}
+                  {storeSettings.free_pickup && (
                   <label
                     className={`block cursor-pointer border p-5 transition ${
                       form.deliveryLocation === "pickup"
@@ -713,17 +794,22 @@ Please confirm my order. Thank you.
                         </div>
 
                         <p className="mt-3 text-xs leading-6 text-[#77736b]">
-                          16 Adalemo Street, Oke Koto, Agege.
+                          {storeSettings.pickup_address}
                           <br />
-                          Monday - Friday · 10am - 6pm
+                          {storeSettings.pickup_hours}
                           <br />
-                          07082065518
+                          {storeSettings.pickup_phone}
+                          
                         </p>
                       </div>
                     </div>
                   </label>
+                  )}
 
+                  
                   {/* Outside Lagos */}
+{storeSettings.outside_lagos_delivery_enabled && (
+  
                   <label
                     className={`block cursor-pointer border p-5 transition ${
                       isOutsideLagos
@@ -765,6 +851,7 @@ Please confirm my order. Thank you.
                       </div>
                     </div>
                   </label>
+                   )}
                 </div>
               </div>
 
@@ -797,7 +884,7 @@ Please confirm my order. Thank you.
                         </p>
 
                         <p className="mt-1 text-sm font-medium">
-                          OPAY
+                          {storeSettings.bank_name}
                         </p>
                       </div>
 
@@ -807,7 +894,7 @@ Please confirm my order. Thank you.
                         </p>
 
                         <p className="mt-1 text-sm font-medium">
-                          JOLAOSHO QUDUS
+                          {storeSettings.account_name}
                         </p>
                       </div>
 
@@ -817,7 +904,7 @@ Please confirm my order. Thank you.
                         </p>
 
                         <p className="mt-1 text-sm font-medium">
-                          7048929600
+                          {storeSettings.account_number}
                         </p>
                       </div>
 
@@ -869,13 +956,27 @@ Please confirm my order. Thank you.
                 </div>
               )}
 
+              {!storeSettings.store_open && (
+  <div className="mt-6 border border-[#171717]/10 bg-[#eeece5] p-6">
+    <p className="text-sm font-semibold uppercase tracking-[0.15em]">
+      Temporarily Closed
+    </p>
+
+    <p className="mt-3 text-sm leading-7 text-[#68645d]">
+      We're currently not accepting orders. Please check back soon.
+    </p>
+  </div>
+)}
+
               {/* Submit Button */}
               <button
   type="submit"
-  disabled={isSubmitting}
+  disabled={isSubmitting || !storeSettings.store_open}
   className="mt-5 w-full bg-[#171717] px-6 py-5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5f3ee] transition hover:bg-[#33312d] disabled:cursor-not-allowed disabled:opacity-50"
 >
-  {isSubmitting
+  {!storeSettings.store_open
+  ? "Store Temporarily Closed"
+  : isSubmitting
     ? "Saving Your Order..."
     : isOutsideLagos
       ? "Request Delivery Quote on WhatsApp"

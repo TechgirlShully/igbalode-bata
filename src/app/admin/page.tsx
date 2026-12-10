@@ -99,19 +99,29 @@ const [storeSettings, setStoreSettings] = useState({
   outside_lagos_delivery_note: "",
   free_pickup: true,
   store_open: true,
+  lagos_delivery_enabled: true,
+outside_lagos_delivery_enabled: true,
+pickup_address: "16 Adalemo Street, Oke Koto, Agege",
+pickup_hours: "Monday-Friday, 10am-6pm",
+pickup_phone: "07048929600",
 });
 const [isAdmin, setIsAdmin] = useState(false);
 const [adminEmail, setAdminEmail] = useState("");
 
   const [activePage, setActivePage] = useState("Overview");
   const [currentDate, setCurrentDate] = useState("");
-  const [search, setSearch] = useState("");  
+  const [search, setSearch] = useState(""); 
 
 
 const [mobileMenu, setMobileMenu] = useState(false);
 const [products, setProducts] = useState<Product[]>([]);
 const [ordersState, setOrdersState] = useState<Order[]>(orders);
 const [orderStatusFilter, setOrderStatusFilter] = useState("All");
+
+const [newAdminEmail, setNewAdminEmail] = useState("");
+const [newAdminPassword, setNewAdminPassword] = useState("");
+const [confirmAdminPassword, setConfirmAdminPassword] = useState("");
+const [accountSaving, setAccountSaving] = useState(false);
 
 const emptyProductForm = {
   name: "",
@@ -214,6 +224,11 @@ useEffect(() => {
     lagos_delivery_fee: data.lagos_delivery_fee ?? 0,
     free_pickup: data.free_pickup ?? true,
     store_open: data.store_open ?? true,
+    lagos_delivery_enabled: data.lagos_delivery_enabled ?? true,
+outside_lagos_delivery_enabled: data.outside_lagos_delivery_enabled ?? true,
+pickup_address: data.pickup_address ?? "16 Adalemo Street, Oke Koto, Agege",
+pickup_hours: data.pickup_hours ?? "Monday-Friday, 10am-6pm",
+pickup_phone: data.pickup_phone ?? "07048929600",
   }));
 }
   };
@@ -222,20 +237,22 @@ useEffect(() => {
 }, [isAdmin]);
 
 const saveStoreSettings = async () => {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("store_settings")
     .update({
       ...storeSettings,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", 1);
+    .eq("id", 1)
+    .select();
 
   if (error) {
     console.error("Error saving store settings:", error);
-    alert("Could not save store settings. Please try again.");
+    alert("Could not save store settings: " + error.message);
     return;
   }
 
+  console.log("Saved store settings:", data);
   alert("Store settings saved successfully.");
 };
 
@@ -326,6 +343,61 @@ const deleteDeliveryZone = async (zoneId: number) => {
 
   alert("Delivery zone deleted successfully.");
 };
+
+
+const updateAdminAccount = async () => {
+  const email = newAdminEmail.trim();
+
+  if (!email && !newAdminPassword) {
+    alert("Enter a new email or password.");
+    return;
+  }
+
+  if (newAdminPassword && newAdminPassword.length < 8) {
+    alert("Your new password must be at least 8 characters.");
+    return;
+  }
+
+  if (newAdminPassword !== confirmAdminPassword) {
+    alert("The passwords do not match.");
+    return;
+  }
+
+  setAccountSaving(true);
+
+  const updates: {
+    email?: string;
+    password?: string;
+  } = {};
+
+  if (email) updates.email = email;
+  if (newAdminPassword) updates.password = newAdminPassword;
+
+  const { data, error } = await supabase.auth.updateUser(updates);
+
+  setAccountSaving(false);
+
+  if (error) {
+    console.error("Error updating admin account:", error);
+    alert(error.message);
+    return;
+  }
+
+  if (email && data.user) {
+    setAdminEmail(data.user.email ?? email);
+  }
+
+  setNewAdminEmail("");
+  setNewAdminPassword("");
+  setConfirmAdminPassword("");
+
+  alert(
+    email
+      ? "Account updated. Check your email if Supabase requires confirmation."
+      : "Password updated successfully."
+  );
+};
+
 
 
 
@@ -1856,6 +1928,83 @@ if (!authChecked || !isAdmin) {
       </p>
     </div>
 
+
+{/* ADMIN ACCOUNT SECURITY */}
+<div className="border border-black/10 bg-white/60 p-6 sm:p-8">
+  <h3 className="mb-2 text-xs uppercase tracking-[0.18em]">
+    Admin account security
+  </h3>
+
+  <p className="mb-6 text-xs text-[#77736b]">
+    Update the email and password you use to access your admin dashboard.
+  </p>
+
+  <div className="mb-6">
+    <span className="mb-2 block text-xs text-[#77736b]">
+      Current admin email
+    </span>
+    <p className="border border-black/10 bg-black/5 px-4 py-3 text-sm">
+      {adminEmail}
+    </p>
+  </div>
+
+  <div className="space-y-5">
+    <label className="block">
+      <span className="mb-2 block text-xs text-[#77736b]">
+        New admin email
+      </span>
+      <input
+        type="email"
+        value={newAdminEmail}
+        onChange={(e) => setNewAdminEmail(e.target.value)}
+        placeholder="Enter new email address"
+        className="w-full border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-black"
+      />
+    </label>
+
+    <label className="block">
+      <span className="mb-2 block text-xs text-[#77736b]">
+        New password
+      </span>
+      <input
+        type="password"
+        value={newAdminPassword}
+        onChange={(e) => setNewAdminPassword(e.target.value)}
+        placeholder="Enter new password (minimum 8 characters)"
+        className="w-full border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-black"
+      />
+    </label>
+
+    <label className="block">
+      <span className="mb-2 block text-xs text-[#77736b]">
+        Confirm new password
+      </span>
+      <input
+        type="password"
+        value={confirmAdminPassword}
+        onChange={(e) => setConfirmAdminPassword(e.target.value)}
+        placeholder="Re-enter new password"
+        className="w-full border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-black"
+      />
+    </label>
+  </div>
+
+  <button
+    type="button"
+    onClick={updateAdminAccount}
+    disabled={accountSaving}
+    className="mt-6 bg-[#1c1b18] px-8 py-4 text-xs uppercase tracking-[0.15em] text-white transition hover:bg-[#44413b] disabled:opacity-50"
+  >
+    {accountSaving ? "Updating account..." : "Update admin account"}
+  </button>
+
+  <p className="mt-4 text-[11px] leading-5 text-[#77736b]">
+    Leave a field blank if you don't want to change that detail.
+    Email changes may require confirmation.
+  </p>
+</div>
+
+
     {/* STORE INFORMATION */}
     <div className="border border-black/10 bg-white/60 p-6 sm:p-8">
       <h3 className="mb-6 text-xs uppercase tracking-[0.18em]">
@@ -2064,7 +2213,103 @@ if (!authChecked || !isAdmin) {
       ))}
     </div>
   )}
+</div>      
+      
+
+<div className="mb-6 space-y-5 border-b border-black/10 pb-6">
+  <h4 className="text-sm font-semibold">
+    Delivery availability
+  </h4>
+
+  <label className="flex items-center gap-3 text-sm">
+    <input
+      type="checkbox"
+      checked={storeSettings.lagos_delivery_enabled}
+      onChange={(e) =>
+        setStoreSettings((prev) => ({
+          ...prev,
+          lagos_delivery_enabled: e.target.checked,
+        }))
+      }
+      className="h-4 w-4 accent-black"
+    />
+    Enable Lagos delivery
+  </label>
+
+  <label className="flex items-center gap-3 text-sm">
+    <input
+      type="checkbox"
+      checked={storeSettings.outside_lagos_delivery_enabled}
+      onChange={(e) =>
+        setStoreSettings((prev) => ({
+          ...prev,
+          outside_lagos_delivery_enabled: e.target.checked,
+        }))
+      }
+      className="h-4 w-4 accent-black"
+    />
+    Enable Outside Lagos orders
+  </label>
 </div>
+
+
+     
+{/* PICKUP DETAILS */}
+<div className="mt-8 border-b border-black/10 pb-8">
+  <h4 className="mb-5 text-sm font-semibold">
+    Store pickup details
+  </h4>
+
+  <label className="mb-5 block">
+    <span className="mb-2 block text-xs text-[#77736b]">
+      Pickup address
+    </span>
+    <input
+      value={storeSettings.pickup_address}
+      onChange={(e) =>
+        setStoreSettings((prev) => ({
+          ...prev,
+          pickup_address: e.target.value,
+        }))
+      }
+      className="w-full border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-black"
+    />
+  </label>
+
+  <label className="mb-5 block">
+    <span className="mb-2 block text-xs text-[#77736b]">
+      Pickup opening hours
+    </span>
+    <input
+      value={storeSettings.pickup_hours}
+      onChange={(e) =>
+        setStoreSettings((prev) => ({
+          ...prev,
+          pickup_hours: e.target.value,
+        }))
+      }
+      className="w-full border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-black"
+    />
+  </label>
+
+  <label className="block max-w-sm">
+    <span className="mb-2 block text-xs text-[#77736b]">
+      Pickup contact number
+    </span>
+    <input
+      value={storeSettings.pickup_phone}
+      onChange={(e) =>
+        setStoreSettings((prev) => ({
+          ...prev,
+          pickup_phone: e.target.value,
+        }))
+      }
+      className="w-full border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-black"
+    />
+  </label>
+</div>
+
+
 
 
       <label className="block max-w-sm">
